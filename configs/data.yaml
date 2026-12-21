@@ -4,8 +4,9 @@
 dates:
   # HRRR v4 went live in Dec 2020; starting in Jan 2021 covers Winter Storm Uri (Feb 2021).
   start: "2021-01-01"
-  # Placeholder: fixed after the Phase 1 pilot measures how long HRRR downloads take.
-  end: "2025-12-31"            # inclusive
+  # Latest complete month, so the event search sees every extreme. HRRR may use a shorter
+  # range (passed with --start/--end) if the pilot shows the full range costs too much time.
+  end: "2026-11-30"            # inclusive
   pilot_days: 7                 # short window used first to measure download cost
 
 # Weather points: HRRR is interpolated to these locations (degrees, longitude negative = west).
@@ -22,9 +23,12 @@ weather_points:
 
 ercot:
   timezone: "US/Central"       # ERCOT timestamps are Central time; we convert to UTC on ingest
-  # Measured load/wind/solar for the hour ending at T is published about an hour later,
+  # Measured wind/solar for the hour ending at T is published about an hour later,
   # so at issue time t the newest value we really have is the hour ending at t - 1.
   actual_availability_lag_h: 1
+  # Actual system load is different: ERCOT posts the whole previous operating day once a
+  # day, at about 05:50 Central (checked on the archive). We treat it as known from 06:00.
+  load_publish_hour_local: 6
   price_hub: "HB_WEST"         # ROI settles here (West = where the wind fleet is)
   download_retries: 3          # the API rate-limits now and then
   retry_wait_s: 60             # wait 60 s, then 120 s, ... between attempts

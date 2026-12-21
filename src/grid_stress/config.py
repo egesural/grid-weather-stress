@@ -47,6 +47,7 @@ class WeatherPoint(Section):
 class Ercot(Section):
     timezone: str
     actual_availability_lag_h: int
+    load_publish_hour_local: int
     price_hub: str
     download_retries: int
     retry_wait_s: int

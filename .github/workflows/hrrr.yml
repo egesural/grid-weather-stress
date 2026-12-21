@@ -1,0 +1,82 @@
+# Download HRRR weather forecasts on GitHub's free runners (public repo = unlimited minutes),
+# so bulk GRIB data never touches a laptop. Started by hand from the Actions tab or with
+#   gh workflow run hrrr.yml -f start=2021-01-01 -f end=2021-01-07
+# The date range is split into calendar months; each month runs as its own job (up to 20 at
+# once). Each job keeps only the values at our weather points and uploads one small Parquet
+# file to the GitHub Release "data-hrrr". Download them locally with
+#   gh release download data-hrrr -D data/raw/hrrr/bundles
+name: HRRR download
+
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "First day (YYYY-MM-DD)"
+        required: true
+      end:
+        description: "Last day (YYYY-MM-DD), inclusive"
+        required: true
+
+permissions:
+  contents: write # needed to upload release files
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      ranges: ${{ steps.split.outputs.ranges }}
+    steps:
+      - name: Split the date range into months
+        id: split
+        shell: python
+        env:
+          START: ${{ inputs.start }}
+          END: ${{ inputs.end }}
+        run: |
+          import json, os
+          import datetime as dt
+          start = dt.date.fromisoformat(os.environ["START"])
+          end = dt.date.fromisoformat(os.environ["END"])
+          ranges, day = [], start
+          while day <= end:
+              next_month = (day.replace(day=1) + dt.timedelta(days=32)).replace(day=1)
+              last = min(end, next_month - dt.timedelta(days=1))
+              ranges.append({"start": str(day), "end": str(last)})
+              day = next_month
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"ranges={json.dumps(ranges)}\n")
+      - uses: actions/checkout@v4
+      - name: Make sure the data release exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view data-hrrr || gh release create data-hrrr \
+            --title "HRRR point data" \
+            --notes "HRRR forecasts at the weather points in configs/data.yaml, one file per month."
+
+  download:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350 # GitHub stops jobs at 6 h
+    strategy:
+      fail-fast: false # one bad month should not cancel the others
+      max-parallel: 20
+      matrix:
+        range: ${{ fromJson(needs.plan.outputs.ranges) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --frozen --no-dev
+      - name: Download and extract
+        run: >
+          uv run python -m grid_stress.data.hrrr
+          --start ${{ matrix.range.start }} --end ${{ matrix.range.end }} --bundle
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release upload data-hrrr --clobber
+          data/raw/hrrr/bundles/hrrr_${{ matrix.range.start }}_${{ matrix.range.end }}.parquet
