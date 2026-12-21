@@ -1,0 +1,51 @@
+[project]
+name = "grid-stress"
+version = "0.1.0"
+description = "Probabilistic day-ahead ERCOT net load forecasting and grid stress backtest using NOAA HRRR"
+readme = "README.md"
+authors = [
+    { name = "Ege Sural", email = "eges@gwu.edu" }
+]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "cfgrib>=0.9.15.1",
+    "gridstatus>=0.37.0",
+    "herbie-data>=2026.11.0",
+    "lightgbm>=4.7.0",
+    "mlflow>=3.18.2",
+    "numpy>=2.5.5",
+    "pandas>=2.3.3",
+    "plotly>=6.9.0",
+    "pyarrow>=26.0.1",
+    "pydantic>=2.14.4",
+    "pyproj>=3.8.0",
+    "python-dotenv>=1.2.4",
+    "pyyaml>=6.0.5",
+    "shap>=0.54.1",
+    "xarray>=2026.12.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.10.0,<0.11.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F: errors, I: import order, UP: modern syntax, B: likely bugs, SIM: simpler code
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = [
+    # Raised inside pandas when it adds Timedeltas (numpy >= 2.5), not by our code.
+    "ignore:The 'generic' unit for NumPy timedelta is deprecated:DeprecationWarning",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]

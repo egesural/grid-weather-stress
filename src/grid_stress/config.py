@@ -1,0 +1,191 @@
+"""Load configs/data.yaml, configs/model.yaml and configs/events.yaml into typed settings.
+
+Every other module gets its settings from here, so no coordinates, dates, paths or
+hyperparameters are hardcoded anywhere else. Pydantic checks types and catches typos
+(unknown keys raise an error) the moment a config is loaded.
+"""
+
+from datetime import date
+from pathlib import Path
+from typing import Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+CONFIG_DIR = PROJECT_ROOT / "configs"
+
+
+class Section(BaseModel):
+    """Base for every config section: unknown keys are an error, not silently ignored."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+# ---------- data.yaml ----------
+
+
+class Dates(Section):
+    start: date
+    end: date
+    pilot_days: int
+
+    @model_validator(mode="after")
+    def start_before_end(self) -> "Dates":
+        if self.start > self.end:
+            raise ValueError(f"dates.start ({self.start}) is after dates.end ({self.end})")
+        return self
+
+
+class WeatherPoint(Section):
+    name: str
+    kind: Literal["load", "wind", "solar"]
+    lat: float
+    lon: float
+
+
+class Ercot(Section):
+    timezone: str
+    actual_availability_lag_h: int
+    price_hub: str
+    download_retries: int
+    retry_wait_s: int
+
+
+class Hrrr(Section):
+    model: str
+    product: str
+    source: str
+    long_run_cycles_utc: list[int]  # run start hours that forecast out to 48 h
+    availability_lag_h: int
+    variables: dict[str, str]  # short name -> Herbie search string
+    wind_pairs: list[tuple[str, str]]  # (u, v) names to rotate to true east/north
+    download_workers: int
+    download_retries: int
+
+    @model_validator(mode="after")
+    def wind_pairs_exist(self) -> "Hrrr":
+        for u, v in self.wind_pairs:
+            if u not in self.variables or v not in self.variables:
+                raise ValueError(f"wind pair ({u}, {v}) is not in hrrr.variables")
+        return self
+
+
+class Paths(Section):
+    raw_ercot: Path
+    raw_hrrr: Path
+    processed: Path
+    reports: Path
+    herbie_cache: Path
+
+    @field_validator("*", mode="after")
+    @classmethod
+    def make_absolute(cls, path: Path) -> Path:
+        # Paths in the YAML are relative to the project root, wherever the code is run from.
+        return path if path.is_absolute() else PROJECT_ROOT / path
+
+
+class DataConfig(Section):
+    dates: Dates
+    weather_points: list[WeatherPoint]
+    ercot: Ercot
+    hrrr: Hrrr
+    paths: Paths
+
+    @field_validator("weather_points")
+    @classmethod
+    def names_unique(cls, points: list[WeatherPoint]) -> list[WeatherPoint]:
+        names = [point.name for point in points]
+        if len(names) != len(set(names)):
+            raise ValueError("weather point names must be unique (they become column names)")
+        return points
+
+
+# ---------- model.yaml ----------
+
+
+class Target(Section):
+    issue_hour_local: int
+    horizons_h: list[int]
+    quantiles: list[float]
+
+    @field_validator("quantiles")
+    @classmethod
+    def quantiles_valid(cls, quantiles: list[float]) -> list[float]:
+        if not all(0 < q < 1 for q in quantiles) or quantiles != sorted(quantiles):
+            raise ValueError("quantiles must be in (0, 1) and sorted ascending")
+        if 0.5 not in quantiles:
+            raise ValueError("quantiles must include 0.5 (the median is our point forecast)")
+        return quantiles
+
+
+class Stress(Section):
+    percentile: float
+
+
+class CV(Section):
+    n_folds: int
+    min_train_days: int
+    test_days: int
+    gap_h: int
+
+
+class ModelConfig(Section):
+    target: Target
+    stress: Stress
+    cv: CV
+    lightgbm: dict  # passed straight to LightGBM, so we don't re-declare every parameter
+
+    @model_validator(mode="after")
+    def gap_covers_horizon(self) -> "ModelConfig":
+        # The train/test gap must be at least the longest horizon, otherwise the last
+        # training targets overlap the first test hours (a subtle form of leakage).
+        if self.cv.gap_h < max(self.target.horizons_h):
+            raise ValueError("cv.gap_h must be >= the longest forecast horizon")
+        return self
+
+
+# ---------- events.yaml ----------
+
+
+class Event(Section):
+    name: str
+    start: date
+    end: date
+    note: str
+
+    @model_validator(mode="after")
+    def start_before_end(self) -> "Event":
+        if self.start > self.end:
+            raise ValueError(f"event '{self.name}': start is after end")
+        return self
+
+
+class Detection(Section):
+    percentile: float
+    min_days_apart: int
+
+
+class EventsConfig(Section):
+    events: list[Event]
+    detection: Detection
+
+
+# ---------- loaders ----------
+
+
+def _read_yaml(path: Path) -> dict:
+    with open(path) as f:
+        return yaml.safe_load(f)
+
+
+def load_data_config(path: Path = CONFIG_DIR / "data.yaml") -> DataConfig:
+    return DataConfig(**_read_yaml(path))
+
+
+def load_model_config(path: Path = CONFIG_DIR / "model.yaml") -> ModelConfig:
+    return ModelConfig(**_read_yaml(path))
+
+
+def load_events_config(path: Path = CONFIG_DIR / "events.yaml") -> EventsConfig:
+    return EventsConfig(**_read_yaml(path))

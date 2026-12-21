@@ -1,0 +1,25 @@
+# Continuous integration: on every push and pull request, run the same checks
+# as at the end of each phase locally (ruff lint, ruff format check, pytest).
+# Tests use small synthetic data only, so no ERCOT key or downloads are needed.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Lint
+        run: uv run ruff check .
+      - name: Format
+        run: uv run ruff format --check .
+      - name: Tests
+        run: uv run pytest

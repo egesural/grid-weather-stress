@@ -1,0 +1,63 @@
+# Data settings: what to download, where, and for which period.
+# All paths are relative to the project root.
+
+dates:
+  # HRRR v4 went live in Dec 2020; starting in Jan 2021 covers Winter Storm Uri (Feb 2021).
+  start: "2021-01-01"
+  # Placeholder: fixed after the Phase 1 pilot measures how long HRRR downloads take.
+  end: "2025-12-31"            # inclusive
+  pilot_days: 7                 # short window used first to measure download cost
+
+# Weather points: HRRR is interpolated to these locations (degrees, longitude negative = west).
+# Load points sit in the big cities, wind/solar points in the generation regions.
+# Net load = load - wind - solar, so the model needs weather at all three kinds of places.
+weather_points:
+  - {name: houston,      kind: load,  lat: 29.76, lon: -95.37}
+  - {name: dfw,          kind: load,  lat: 32.90, lon: -97.04}
+  - {name: austin,       kind: load,  lat: 30.27, lon: -97.74}
+  - {name: san_antonio,  kind: load,  lat: 29.42, lon: -98.49}
+  - {name: west_wind,    kind: wind,  lat: 32.47, lon: -100.41}  # Sweetwater area
+  - {name: panhandle,    kind: wind,  lat: 35.20, lon: -101.80}  # Amarillo area
+  - {name: far_west,     kind: solar, lat: 31.40, lon: -103.10}  # Pecos / Fort Stockton area
+
+ercot:
+  timezone: "US/Central"       # ERCOT timestamps are Central time; we convert to UTC on ingest
+  # Measured load/wind/solar for the hour ending at T is published about an hour later,
+  # so at issue time t the newest value we really have is the hour ending at t - 1.
+  actual_availability_lag_h: 1
+  price_hub: "HB_WEST"         # ROI settles here (West = where the wind fleet is)
+  download_retries: 3          # the API rate-limits now and then
+  retry_wait_s: 60             # wait 60 s, then 120 s, ... between attempts
+
+hrrr:
+  model: "hrrr"
+  product: "sfc"
+  source: "aws"                # NOAA Open Data on AWS: free, no account needed
+  # Only these runs (UTC start hours) forecast out to 48 h; the others stop at 18 h.
+  long_run_cycles_utc: [0, 6, 12, 18]
+  # 48-h runs finish later than short runs, so start with a conservative lag:
+  # a run started at hour c is treated as usable from c + 2 h.
+  availability_lag_h: 2
+  # One Herbie search string per field; only these GRIB messages are downloaded.
+  # The key becomes the column name in our data. Checked against real files in Phase 1.
+  variables:
+    t2m: ":TMP:2 m above ground"       # temperature drives heating/cooling load
+    d2m: ":DPT:2 m above ground"       # dew point: humidity makes heat feel worse (more AC)
+    u80: ":UGRD:80 m above ground"     # 80 m is close to turbine hub height
+    v80: ":VGRD:80 m above ground"
+    u10: ":UGRD:10 m above ground"
+    v10: ":VGRD:10 m above ground"
+    dswrf: ":DSWRF:surface"            # sunlight reaching the ground: drives solar output
+    tcc: ":TCDC:entire atmosphere"     # total cloud cover
+    pressure: ":PRES:surface"
+  # HRRR stores U/V relative to its own map grid, not true east/north.
+  wind_pairs: [["u80", "v80"], ["u10", "v10"]]
+  download_workers: 16
+  download_retries: 3
+
+paths:
+  raw_ercot: "data/raw/ercot"
+  raw_hrrr: "data/raw/hrrr"
+  processed: "data/processed"
+  reports: "data/reports"
+  herbie_cache: "data/cache/herbie"  # GRIB files land here and are deleted after extraction
