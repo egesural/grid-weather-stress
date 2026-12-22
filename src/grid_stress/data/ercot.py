@@ -81,7 +81,7 @@ def clean_prices(raw: pd.DataFrame, hub: str) -> pd.DataFrame:
     """One hub's prices per hour ($/MWh). RT 15-minute prices are averaged to the hour."""
     at_hub = raw[raw["Location"] == hub]
     hours = to_utc(at_hub["Interval Start"]).dt.floor("h")
-    hourly = at_hub["SPP"].groupby(hours.values).mean().astype("float32")
+    hourly = at_hub["SPP"].groupby(hours).mean().astype("float32")
     return pd.DataFrame({"interval_start": hourly.index, "price": hourly.values})
 
 

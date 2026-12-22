@@ -31,7 +31,7 @@ ercot:
   load_publish_hour_local: 6
   price_hub: "HB_WEST"         # ROI settles here (West = where the wind fleet is)
   download_retries: 3          # the API rate-limits now and then
-  retry_wait_s: 60             # wait 60 s, then 120 s, ... between attempts
+  retry_wait_s: 10             # wait 10 s, then 20 s, ... between attempts
 
 hrrr:
   model: "hrrr"

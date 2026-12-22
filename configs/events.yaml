@@ -1,20 +1,30 @@
 # Extreme ERCOT weather events for the backtest.
-# Dates are Central-time calendar days (inclusive). These are first guesses from public
-# reporting; Phase 1 checks each one against the downloaded load and price data.
+# Dates are Central-time calendar days (inclusive). Checked against the downloaded data
+# (peak net load and highest HB_WEST real-time price, see backtest/events.py).
+# These are the headline events of the report; the detection rule below adds every other
+# extreme day automatically.
 
 events:
   - name: "Winter Storm Uri"
     start: "2021-02-13"
     end: "2021-02-20"
     note: "Rolling blackouts: measured load is far below real demand. Reported separately."
+  - name: "July 2022 heat wave"
+    start: "2022-07-09"
+    end: "2022-07-13"
+    note: "Highest net load of 2022, RT price up to $5,400."
   - name: "Winter Storm Elliott"
     start: "2022-12-22"
     end: "2022-12-26"
     note: "Sudden arctic front, winter demand record at the time."
+  - name: "June 2023 heat"
+    start: "2023-06-20"
+    end: "2023-06-20"
+    note: "Early-summer heat, RT price up to $5,100."
   - name: "August 2023 heat wave"
-    start: "2023-08-07"
-    end: "2023-08-11"
-    note: "All-time demand record at the time."
+    start: "2023-08-17"
+    end: "2023-08-30"
+    note: "Highest net load of 2023 (Aug 25); RT price above $4,000 on Aug 17, 25 and 30."
   - name: "September 2023 emergency"
     start: "2023-09-05"
     end: "2023-09-07"
@@ -24,20 +34,24 @@ events:
     end: "2024-01-17"
     note: "Cold snap, new winter demand record."
   - name: "August 2024 peak"
-    start: "2024-08-19"
+    start: "2024-08-18"
     end: "2024-08-21"
-    note: "All-time demand record."
-  - name: "January 2025 cold snap"
-    start: "2025-01-19"
-    end: "2025-01-22"
-    note: "Arctic cold, high winter demand."
+    note: "Highest net load of 2024 summer, RT price up to $3,000."
   - name: "February 2025 cold snap"
     start: "2025-02-18"
     end: "2025-02-20"
-    note: "Arctic cold, high winter demand."
+    note: "Highest net load of 2025."
+  - name: "January 2026 cold snap"
+    start: "2026-01-25"
+    end: "2026-01-28"
+    note: "Winter cold, RT price up to $1,300."
+  - name: "July 2026 peak"
+    start: "2026-07-21"
+    end: "2026-07-22"
+    note: "Highest net load in the whole period (75.3 GW), prices stayed low."
 
-# Besides the named list, days whose peak net load or RT price is above this percentile
-# of the whole period are flagged as candidate events, so nothing extreme is missed.
+# Days whose peak net load or RT price is above this percentile of their own calendar
+# year are flagged as events too, so nothing extreme is missed.
 detection:
-  percentile: 99.5
+  percentile: 99                     # within each calendar year (load grows yearly)
   min_days_apart: 3                  # flagged days closer than this are one event

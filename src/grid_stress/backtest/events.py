@@ -24,8 +24,13 @@ def daily_extremes(actuals: pd.DataFrame, rt_prices: pd.Series, timezone: str) -
 
 
 def find_events(daily: pd.DataFrame, detection: Detection) -> pd.DataFrame:
-    """Group extreme days (above the percentile in either column) into events."""
-    limits = daily.quantile(detection.percentile / 100)
+    """Group extreme days (above the percentile in either column) into events.
+
+    The percentile is taken within each calendar year: ERCOT load grows every year, so one
+    threshold over all years would flag only the newest summers.
+    """
+    year = pd.to_datetime(pd.Series(daily.index, index=daily.index)).dt.year
+    limits = daily.groupby(year).transform("quantile", detection.percentile / 100)
     extreme = daily[(daily > limits).any(axis=1)].copy()
     days = pd.to_datetime(pd.Series(extreme.index, index=extreme.index))
     new_event = days.diff() > pd.Timedelta(days=detection.min_days_apart)

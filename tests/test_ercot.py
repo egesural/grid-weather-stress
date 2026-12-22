@@ -60,3 +60,11 @@ def test_clean_prices_averages_15_minute_rt_prices_to_the_hour_at_one_hub():
     clean = clean_prices(raw, "HB_WEST")
     assert len(clean) == 1
     assert clean["price"].iloc[0] == 25.0
+
+
+def test_clean_prices_keeps_utc_timestamps():
+    raw = pd.DataFrame(
+        {"Interval Start": central(["2024-01-15 00:00"]), "Location": ["HB_WEST"], "SPP": [10.0]}
+    )
+    clean = clean_prices(raw, "HB_WEST")
+    assert clean["interval_start"].iloc[0] == pd.Timestamp("2024-01-15 06:00", tz="UTC")

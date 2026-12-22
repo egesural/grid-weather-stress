@@ -30,3 +30,13 @@ def test_named_event_matches_when_dates_overlap():
     named = [Event(name="Storm", start=date(2024, 1, 12), end=date(2024, 1, 14), note="")]
     assert matching_name(date(2024, 1, 11), date(2024, 1, 12), named) == "Storm"
     assert matching_name(date(2024, 1, 20), date(2024, 1, 21), named) == ""
+
+
+def test_percentile_is_taken_within_each_year():
+    """A peak that is high for 2021 counts even though every 2022 day is higher."""
+    days = pd.date_range("2021-01-01", "2022-12-31", freq="D").date
+    daily = pd.DataFrame({"net_load_mw": 40_000.0, "rt_price": 30.0}, index=days)
+    daily.loc[[d for d in days if d.year == 2022], "net_load_mw"] = 60_000.0
+    daily.loc[date(2021, 7, 1), "net_load_mw"] = 55_000.0
+    found = find_events(daily, Detection(percentile=99, min_days_apart=3))
+    assert found["start"].tolist() == [date(2021, 7, 1)]
