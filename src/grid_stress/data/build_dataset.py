@@ -13,6 +13,7 @@ Usage:
 
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from grid_stress.config import DataConfig, Target, load_data_config, load_model_config
@@ -31,6 +32,22 @@ def to_hour_end(report: pd.DataFrame) -> pd.DataFrame:
     """ERCOT's hour starting at 00:00 becomes the hour ending at 01:00 (column `time`)."""
     report = report.copy()
     report["time"] = report.pop("interval_start") + HOUR
+    return report
+
+
+def drop_corrupt_values(report: pd.DataFrame, max_plausible_mw: float) -> pd.DataFrame:
+    """Remove wind/solar values from publications that are visibly broken.
+
+    - A publication listing the same hour twice has scrambled hours: drop all of it.
+    - A publication with an impossible measurement: ignore all its measurements, because
+      its smaller values are inflated too. Its forecasts are fine and are kept.
+    Every hour appears in ~48 publications, so good values remain.
+    """
+    repeated = report.duplicated(["publish_time", "time"])
+    scrambled = report.loc[repeated, "publish_time"].unique()
+    report = report[~report["publish_time"].isin(scrambled)].copy()
+    highest = report.groupby("publish_time")["gen_mw"].transform("max")
+    report.loc[highest > max_plausible_mw, "gen_mw"] = np.nan
     return report
 
 
@@ -125,7 +142,11 @@ def main() -> None:
         name: to_hour_end(read_folder(config.paths.raw_ercot / name))
         for name in ("load", "wind", "solar", "load_forecast")
     }
+    for name in ("wind", "solar"):
+        reports[name] = drop_corrupt_values(reports[name], config.ercot.max_plausible_mw)
     actuals = actual_net_load(reports["load"], reports["wind"], reports["solar"])
+    bad_hours = actuals.index.isin(pd.to_datetime(config.ercot.bad_hours, utc=True))
+    actuals.loc[bad_hours, ["wind_mw", "solar_mw", "net_load_mw"]] = np.nan
     hrrr = read_folder(config.paths.raw_hrrr / "bundles")
 
     days = pd.date_range(config.dates.start, config.dates.end, freq="D").date

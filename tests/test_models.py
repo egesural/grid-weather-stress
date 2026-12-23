@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from grid_stress.models.evaluate import coverage, mae, pinball_loss, rmse
+from grid_stress.models.evaluate import coverage, mae, pinball_loss, rmse, warning_scores
 from grid_stress.models.regression import fit_quantile_models, predict_quantiles
 
 
@@ -40,3 +40,9 @@ def test_quantile_predictions_are_ordered_and_roughly_calibrated():
     assert (predictions["p10"] <= predictions["p50"]).all()
     assert (predictions["p50"] <= predictions["p90"]).all()
     assert 0.7 < coverage(y, predictions["p10"], predictions["p90"]) < 0.9
+
+
+def test_warning_scores_count_hits_and_false_alarms():
+    happened = pd.Series([True, True, True, True, False])
+    warned = pd.Series([True, True, True, False, True])
+    assert warning_scores(happened, warned) == {"recall": 0.75, "precision": 0.75}

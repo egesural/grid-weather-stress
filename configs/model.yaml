@@ -9,6 +9,15 @@ target:
                27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38]
   quantiles: [0.1, 0.5, 0.9]         # P10 / P50 / P90
 
+features:
+  # Hours before the TARGET hour. 48 h is the newest same-hour value known at 10:00,
+  # because ERCOT posts load only once a day, for the previous day.
+  net_load_lags_h: [48, 72, 168]
+  recent_lags_h: [48, 72, 96, 120, 144, 168, 192]  # same hour on the last 7 known days
+  capacity_window_h: 720             # 30 days: best recent wind/solar hour = fleet size
+  degree_base_c: 18                  # below this buildings heat, above it they cool
+  rated_wind_speed_ms: 12            # a turbine is near full power from about this speed
+
 stress:
   # An hour counts as "stressed" when net load is above this percentile of the
   # TRAINING fold (never fitted on test data).
@@ -20,13 +29,20 @@ cv:
   test_days: 90                      # each fold tests on the next ~3 months
   gap_h: 48                          # hours dropped between train and test (>= longest horizon)
 
-lightgbm:                            # quantile regression (one model per horizon and quantile)
+# Quantile regression, one model per quantile shared by all hours. Chosen on data BEFORE the
+# test folds: one model per hour did worse, and so did less regularisation.
+lightgbm:
   n_estimators: 500
   learning_rate: 0.05
   num_leaves: 31
-  min_child_samples: 20
+  min_child_samples: 200             # large, because the 24 hours of a day are very alike
   subsample: 0.8
   subsample_freq: 1
-  colsample_bytree: 0.8
+  colsample_bytree: 0.4
   random_state: 42
   verbose: -1                        # silence LightGBM's training log
+
+mlflow:                              # local files, no server needed
+  tracking_db: "mlflow.db"
+  artifacts_dir: "mlruns"
+  experiment_name: "ercot-net-load"

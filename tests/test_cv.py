@@ -43,3 +43,11 @@ def test_test_blocks_reach_the_end_of_the_data_without_overlap():
 def test_too_little_data_gives_a_clear_error():
     with pytest.raises(ValueError, match="training data"):
         expanding_window_folds(make_issue_times(days=6), SMALL_CV)
+
+
+def test_daily_forecasts_give_full_test_blocks_across_a_clock_change():
+    local = pd.date_range("2024-02-01 10:00", periods=60, freq="D", tz="US/Central")
+    times = pd.Series(local.tz_convert("UTC").repeat(24))
+    cv = CV(n_folds=3, min_train_days=5, test_days=10, gap_h=48)
+    for fold in expanding_window_folds(times, cv):
+        assert times.iloc[fold.test_rows].nunique() == 10

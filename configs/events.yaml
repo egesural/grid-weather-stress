@@ -36,7 +36,7 @@ events:
   - name: "August 2024 peak"
     start: "2024-08-18"
     end: "2024-08-21"
-    note: "Highest net load of 2024 summer, RT price up to $3,000."
+    note: "Highest net load of 2024 (Aug 20), RT price up to $3,000."
   - name: "February 2025 cold snap"
     start: "2025-02-18"
     end: "2025-02-20"

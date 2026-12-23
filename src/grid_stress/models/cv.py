@@ -33,7 +33,9 @@ def expanding_window_folds(issue_times: pd.Series, cv: CV) -> list[Fold]:
     The gap drops training rows whose target (issue time + horizon) would fall inside
     the test block. config.py ensures gap_h >= the longest horizon.
     """
-    data_end = issue_times.max() + pd.Timedelta(hours=1)
+    # Cut at midnight, so a daily forecast never falls exactly on a block edge (the 10:00
+    # Central issue time moves by one hour in UTC when clocks change).
+    data_end = issue_times.max().normalize() + pd.Timedelta(days=1)
     test_length = pd.Timedelta(days=cv.test_days)
     gap = pd.Timedelta(hours=cv.gap_h)
     first_test_start = data_end - cv.n_folds * test_length

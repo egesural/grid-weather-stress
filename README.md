@@ -9,7 +9,26 @@ every hour of the next operating day (15–38 h ahead). The final output is a on
 backtest report: forecast vs actual during each event, early-warning lead time, plain-English
 weather drivers, and the value of the forecast for a hypothetical 50 MW West Texas wind farm.
 
-**Status:** Phase 0 (scaffolding).
+**Status:** data and model done; the event backtest and report come next.
+
+## Results so far
+
+Out-of-sample on the newest 360 days (Dec 2025 to Nov 2026), forecasts made at 10:00 for every
+hour of the next day. Mean absolute error in MW, lower is better:
+
+| Forecast | All hours | Stressed hours |
+|---|---|---|
+| Same hour, last known day | 6,455 | 5,997 |
+| This model (P50) | 2,993 | 3,942 |
+| ERCOT's own forecast | 2,645 | **2,151** |
+| 50/50 average of this model and ERCOT | **2,174** | 2,580 |
+
+On its own the model does not beat ERCOT, but it adds information: the plain average is 18%
+better than ERCOT overall. In stressed hours (net load above the training data's 95th
+percentile) ERCOT alone is still best.
+
+Known limits: the P10-P90 band holds 64% of hours instead of the intended 80%, the model
+forecasts the highest-load hours too low, and wind weather comes from only two locations.
 
 ## Setup
 
@@ -21,6 +40,15 @@ cp .env.example .env         # then fill in your free ERCOT API credentials
 Free data only: ERCOT public API (free key from apiexplorer.ercot.com) and HRRR from NOAA Open
 Data on AWS (no account needed). Bulk HRRR extraction runs on GitHub Actions, so only small
 Parquet files ever reach your machine.
+
+## Run
+
+```bash
+uv run python -m grid_stress.data.ercot            # ERCOT data (hours, the API is rate limited)
+gh release download data-hrrr -D data/raw/hrrr/bundles   # ready-made HRRR extracts
+uv run python -m grid_stress.data.build_dataset
+uv run python -m grid_stress.models.train          # about 1 minute, logs to MLflow
+```
 
 ## Checks
 
@@ -34,6 +62,9 @@ uv run ruff check . && uv run ruff format --check . && uv run pytest
 configs/      data.yaml (dates, weather points, HRRR variables), model.yaml, events.yaml
 src/grid_stress/
   config.py   typed settings loaded from configs/
-  models/     expanding-window CV, LightGBM quantile regression, metrics
+  data/       ERCOT and HRRR download, cleaning, alignment
+  features.py model inputs, using only what was known at issue time
+  models/     expanding-window CV, LightGBM quantile regression, baselines, metrics, SHAP
+  backtest/   extreme event finder
 tests/        pytest on small synthetic data
 ```

@@ -1,6 +1,7 @@
 """LightGBM quantile regression: P10, P50 and P90 forecasts of net load.
 
-Pipeline step 2 (model training). One model per quantile (and, in train.py, per horizon).
+Pipeline step 2 (model training). One model per quantile, shared by all hours of
+the day (the hour is a feature): it learns from 24x more rows than one model per hour.
 A quantile model with alpha = 0.9 learns a value that the real outcome stays
 below 90% of the time, so P10..P90 is an 80% uncertainty band around P50.
 """

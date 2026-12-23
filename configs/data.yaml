@@ -29,6 +29,11 @@ ercot:
   # Actual system load is different: ERCOT posts the whole previous operating day once a
   # day, at about 05:50 Central (checked on the archive). We treat it as known from 06:00.
   load_publish_hour_local: 6
+  # A few ERCOT wind/solar files are corrupt (e.g. 310,000 MW of wind on 2024-08-23).
+  # Real output never passed 36,000 MW, so a file with a value above this is not trusted.
+  max_plausible_mw: 60000
+  # Single hours (hour END, UTC) where ERCOT added two hours into one: treated as missing.
+  bad_hours: ["2022-11-02T14:00Z", "2023-04-13T20:00Z", "2024-04-29T20:00Z"]
   price_hub: "HB_WEST"         # ROI settles here (West = where the wind fleet is)
   download_retries: 3          # the API rate-limits now and then
   retry_wait_s: 10             # wait 10 s, then 20 s, ... between attempts

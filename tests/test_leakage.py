@@ -2,7 +2,9 @@
 
 from datetime import date
 
+import numpy as np
 import pandas as pd
+import pytest
 
 from grid_stress.config import load_data_config, load_model_config
 from grid_stress.data.build_dataset import (
@@ -12,10 +14,12 @@ from grid_stress.data.build_dataset import (
     newest_forecast,
     to_hour_end,
 )
+from grid_stress.features import build_features, last_known_hour
 
 UTC = "UTC"
 CONFIG = load_data_config()
-TARGET = load_model_config().target
+MODEL_CONFIG = load_model_config()
+TARGET = MODEL_CONFIG.target
 
 
 def rows_for(day: date) -> pd.DataFrame:
@@ -94,3 +98,56 @@ def test_actual_wind_uses_the_latest_measured_value():
     load = pd.DataFrame({"time": [time], "load_mw": [50_000.0]})
     actuals = actual_net_load(load, wind, solar)
     assert actuals.loc[time, "net_load_mw"] == 39_500.0
+
+
+def make_history(last_day: str, days: int = 45) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Random weather and actuals for `days` issue days ending on `last_day`."""
+    rng = np.random.default_rng(0)
+    issue_days = pd.date_range(end=last_day, periods=days, freq="D").date
+    data = forecast_rows(issue_days, CONFIG, TARGET)
+    for point in CONFIG.weather_points:
+        for variable in ("t2m", "d2m", "u80", "v80", "dswrf", "tcc"):
+            data[f"{variable}_{point.name}"] = rng.uniform(1, 300, len(data))
+    hours = pd.date_range(
+        data["issue_time"].min() - pd.Timedelta("9D"), data["valid_time"].max(), freq="h"
+    )
+    columns = ["load_mw", "wind_mw", "solar_mw", "net_load_mw"]
+    actuals = pd.DataFrame(rng.uniform(1, 9, (len(hours), 4)), index=hours, columns=columns)
+    return data, actuals
+
+
+# A normal day, the day clocks go forward, the day they go back, and the day after.
+@pytest.mark.parametrize("day", ["2024-07-15", "2024-03-10", "2024-11-03", "2024-11-04"])
+def test_features_do_not_change_when_unpublished_values_change(day):
+    data, actuals = make_history(day)
+    today = data["issue_time"] == data["issue_time"].max()
+    before = build_features(data, actuals, CONFIG, MODEL_CONFIG)[today]
+
+    midnight = pd.Timestamp(day, tz=CONFIG.ercot.timezone)  # load is known only up to here
+    actuals.loc[actuals.index > midnight] = 1e6
+    after = build_features(data, actuals, CONFIG, MODEL_CONFIG)[today]
+    pd.testing.assert_frame_equal(before, after)
+
+
+def test_yesterdays_last_hour_is_used():
+    """The rule must not be too strict either: midnight itself is published."""
+    data, actuals = make_history("2024-07-15")
+    midnight = pd.Timestamp("2024-07-15", tz=CONFIG.ercot.timezone).tz_convert(UTC)
+    features = build_features(data, actuals, CONFIG, MODEL_CONFIG)
+    assert features["net_load_lag_48h"].iloc[-1] == pytest.approx(
+        actuals.loc[midnight, "net_load_mw"]
+    )
+
+
+def test_load_is_a_day_older_before_ercots_daily_file_is_out():
+    issue = pd.Series(pd.to_datetime(["2024-07-15 05:00", "2024-07-15 10:00"]))
+    known = last_known_hour(issue.dt.tz_localize(CONFIG.ercot.timezone), CONFIG.ercot.timezone, 6)
+    local = known.dt.tz_convert(CONFIG.ercot.timezone).dt.tz_localize(None)
+    assert local.tolist() == [pd.Timestamp("2024-07-14"), pd.Timestamp("2024-07-15")]
+
+
+def test_ercot_forecast_and_target_are_not_features():
+    data, actuals = make_history("2024-07-15")
+    data["net_load_mw"], data["ercot_net_load_mw"] = 1.0, 2.0
+    columns = build_features(data, actuals, CONFIG, MODEL_CONFIG).columns
+    assert not {"net_load_mw", "ercot_net_load_mw"} & set(columns)

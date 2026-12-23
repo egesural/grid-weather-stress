@@ -5,7 +5,7 @@ hyperparameters are hardcoded anywhere else. Pydantic checks types and catches t
 (unknown keys raise an error) the moment a config is loaded.
 """
 
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -48,6 +48,8 @@ class Ercot(Section):
     timezone: str
     actual_availability_lag_h: int
     load_publish_hour_local: int
+    max_plausible_mw: float
+    bad_hours: list[datetime]
     price_hub: str
     download_retries: int
     retry_wait_s: int
@@ -120,6 +122,14 @@ class Target(Section):
         return quantiles
 
 
+class Features(Section):
+    net_load_lags_h: list[int]
+    recent_lags_h: list[int]
+    capacity_window_h: int
+    degree_base_c: float
+    rated_wind_speed_ms: float
+
+
 class Stress(Section):
     percentile: float
 
@@ -131,11 +141,24 @@ class CV(Section):
     gap_h: int
 
 
+class Mlflow(Section):
+    tracking_db: Path
+    artifacts_dir: Path
+    experiment_name: str
+
+    @field_validator("tracking_db", "artifacts_dir", mode="after")
+    @classmethod
+    def make_absolute(cls, path: Path) -> Path:
+        return path if path.is_absolute() else PROJECT_ROOT / path
+
+
 class ModelConfig(Section):
     target: Target
+    features: Features
     stress: Stress
     cv: CV
     lightgbm: dict  # passed straight to LightGBM, so we don't re-declare every parameter
+    mlflow: Mlflow
 
     @model_validator(mode="after")
     def gap_covers_horizon(self) -> "ModelConfig":
