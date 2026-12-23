@@ -42,6 +42,10 @@ The model is retrained every 90 days on earlier data only and forecasts every fo
   about $421,000. The day-ahead price already includes the stress risk: even perfect knowledge of
   the stressed hours would have lost money with this rule.
 
+- **Second rule:** acting only when our forecast differs from ERCOT's by more than 3 GW was chosen on
+  2022-2024 and tested once on 2025-2026. It earned $86,000, but the 90% range includes zero, and
+  selling more day-ahead in every hour earned more ($206,000) without any forecast. Not proof of value.
+
 Winter Storm Uri is shown in the report but not scored: only six weeks of data come before it.
 
 ## Setup
@@ -63,6 +67,7 @@ gh release download data-hrrr -D data/raw/hrrr/bundles   # ready-made HRRR extra
 uv run python -m grid_stress.data.build_dataset
 uv run python -m grid_stress.models.train          # about 2 minutes, logs to MLflow
 uv run python -m grid_stress.backtest.run          # about 2 minutes, replays every day since 2022
+uv run python -m grid_stress.backtest.disagreement # the second selling rule
 uv run python -m grid_stress.report.build_report   # writes data/reports/backtest_report.html
 ```
 

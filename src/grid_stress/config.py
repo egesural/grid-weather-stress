@@ -225,9 +225,19 @@ class Farm(Section):
         return value
 
 
+class Disagreement(Section):
+    thresholds_mw: list[float]
+    both_ways: list[bool]
+    change_share: float
+    test_start: date
+    resamples: int
+    random_state: int
+
+
 class BacktestConfig(Section):
     walk_forward: WalkForward
     farm: Farm
+    disagreement: Disagreement
 
 
 # ---------- loaders ----------

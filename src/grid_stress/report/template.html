@@ -61,6 +61,16 @@ real-time price was no higher, and on average it was $spread per MWh lower. Bett
 fix this. The same rule changed revenue by $value_ercot with ERCOT's forecast, and by $value_perfect with
 perfect knowledge of the stressed hours.</p>
 
+<h3>A second rule: act only when we disagree with ERCOT</h3>
+<p>Prices already include ERCOT's forecast, so we tried acting only when ours differed from it by more than
+$rule_gap: sell $rule_share less day-ahead when ours was higher, $rule_share more when it was lower. We chose this
+version on the days before $rule_start ($rule_early) and tested it once on the days after: <b>$rule_late</b>.</p>
+<p>That is not proof of value. The 90% range runs from $rule_low to $rule_high, and the two best days alone
+brought $rule_two_days. Selling less lost money ($rule_less); only selling more gained ($rule_more). A farm that
+sold $rule_share more in every hour, with no forecast at all, would have earned $always_more, because day-ahead
+prices were usually above real-time prices. Selling power that may not be produced also risks large losses in a
+price spike.</p>
+
 <h2>All extreme periods since $first_day</h2>
 <div class="scroll"><table>
 <tr><th>Event</th><th>Starts</th><th>Peak net load (GW)</th><th>Our P50 (GW)</th><th>Our P90 (GW)</th>

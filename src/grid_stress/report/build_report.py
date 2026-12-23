@@ -226,6 +226,22 @@ def headline_numbers(hours: pd.DataFrame, events: pd.DataFrame) -> dict[str, str
     }
 
 
+def second_rule_numbers(result: pd.DataFrame) -> dict[str, str]:
+    """Numbers for the text about the disagreement rule (backtest/disagreement.py)."""
+    chosen, tested = result.loc["chosen_on"], result.loc["tested_on"]
+    return {
+        "rule_gap": f"{tested['threshold_mw'] / 1000:.0f} GW",
+        "rule_early": dollars(chosen["value"]),
+        "rule_late": dollars(tested["value"]),
+        "rule_low": dollars(tested["low"]),
+        "rule_high": dollars(tested["high"]),
+        "rule_less": dollars(tested["value_less"]),
+        "rule_more": dollars(tested["value_more"]),
+        "rule_two_days": dollars(tested["best_two_days"]),
+        "always_more": dollars(tested["always_more"]),
+    }
+
+
 def main() -> None:
     config, settings = load_data_config(), load_backtest_config()
     timezone = config.ercot.timezone
@@ -256,7 +272,8 @@ def main() -> None:
 
     year = (hours["valid_time"] - pd.Timedelta(hours=1)).dt.tz_convert(timezone).dt.year
     page = Template(TEMPLATE.read_text()).substitute(
-        headline_numbers(hours, events),
+        headline_numbers(hours, events)
+        | second_rule_numbers(pd.read_parquet(folder / "disagreement_result.parquet")),
         plotly_js=get_plotlyjs(),
         events="".join(sections),
         event_table=event_table(events),
@@ -265,6 +282,8 @@ def main() -> None:
         capacity=f"{settings.farm.capacity_mw:.0f}",
         capacity_factor=percent(settings.farm.capacity_factor),
         hold_back=percent(settings.farm.hold_back_share),
+        rule_share=percent(settings.disagreement.change_share),
+        rule_start=f"{settings.disagreement.test_start:%B %Y}",
         hub=config.ercot.price_hub,
     )
     out_path = config.paths.reports / "backtest_report.html"

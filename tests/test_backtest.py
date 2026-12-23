@@ -5,6 +5,7 @@ from datetime import date
 import pandas as pd
 import pytest
 
+from grid_stress.backtest.disagreement import direction, rule_value, shuffled_values
 from grid_stress.backtest.explain import group_of
 from grid_stress.backtest.value import farm_hours, farm_scale
 from grid_stress.backtest.walk_forward import drop_load_shed, event_rows
@@ -94,3 +95,41 @@ def test_report_numbers_are_readable():
     assert dollars(120) == "$0"
     assert count_of(pd.Series([True, True])) == "all 2"
     assert count_of(pd.Series([True, False])) == "1 of the 2"
+
+
+def disagreement_hours(gaps_mw: list[float]) -> pd.DataFrame:
+    count = len(gaps_mw)
+    return pd.DataFrame(
+        {
+            "issue_time": pd.date_range("2024-08-01 15:00", periods=count, freq="D", tz="UTC"),
+            "horizon_h": 30,
+            "ercot": 50_000.0,
+            "p50": [50_000.0 + gap for gap in gaps_mw],
+            "sold_mwh": 20.0,
+            "da_price": 100.0,
+            "rt_price": 300.0,
+        }
+    )
+
+
+def test_rule_acts_only_on_clear_disagreement():
+    hours = disagreement_hours([3_000, 1_000, -3_000])
+    assert direction(hours, 2_000, both_ways=True).tolist() == [1, 0, -1]
+    assert direction(hours, 2_000, both_ways=False).tolist() == [1, 0, 0]
+
+
+def test_rule_earns_or_loses_the_spread_and_respects_farm_size():
+    hours = disagreement_hours([0, 0])
+    action = pd.Series([1, -1])
+    # Real time is $200 dearer: selling 10 MWh less earns $2,000, selling 10 more loses it.
+    assert rule_value(hours, action, 0.5, 50).tolist() == [2_000, -2_000]
+    # A 25 MW farm can only add 5 MWh.
+    assert rule_value(hours, action, 0.5, 25).tolist() == [2_000, -1_000]
+
+
+def test_shuffling_days_keeps_the_number_of_actions():
+    # Same prices every day, so moving the action to another day changes nothing.
+    hours = disagreement_hours([3_000, 0, 0, 0])
+    settings = load_backtest_config().disagreement.model_copy(update={"resamples": 20})
+    totals = shuffled_values(hours, direction(hours, 2_000, True), settings, 50)
+    assert set(totals.tolist()) == {2_000.0}
