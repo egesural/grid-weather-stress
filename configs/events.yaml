@@ -9,10 +9,11 @@ events:
     start: "2021-02-13"
     end: "2021-02-20"
     note: "Rolling blackouts: measured load is far below real demand. Reported separately."
+    load_shed: true                  # not real demand: never used as training data
   - name: "July 2022 heat wave"
     start: "2022-07-09"
     end: "2022-07-13"
-    note: "Highest net load of 2022, RT price up to $5,400."
+    note: "Highest net load of 2022, real-time price up to $5,400."
   - name: "Winter Storm Elliott"
     start: "2022-12-22"
     end: "2022-12-26"
@@ -20,11 +21,11 @@ events:
   - name: "June 2023 heat"
     start: "2023-06-20"
     end: "2023-06-20"
-    note: "Early-summer heat, RT price up to $5,100."
+    note: "Early-summer heat, real-time price up to $5,100."
   - name: "August 2023 heat wave"
     start: "2023-08-17"
     end: "2023-08-30"
-    note: "Highest net load of 2023 (Aug 25); RT price above $4,000 on Aug 17, 25 and 30."
+    note: "Highest net load of 2023 (Aug 25); real-time price above $4,000 on Aug 17, 25 and 30."
   - name: "September 2023 emergency"
     start: "2023-09-05"
     end: "2023-09-07"
@@ -36,7 +37,7 @@ events:
   - name: "August 2024 peak"
     start: "2024-08-18"
     end: "2024-08-21"
-    note: "Highest net load of 2024 (Aug 20), RT price up to $3,000."
+    note: "Highest net load of 2024 (Aug 20), real-time price up to $3,000."
   - name: "February 2025 cold snap"
     start: "2025-02-18"
     end: "2025-02-20"
@@ -44,13 +45,13 @@ events:
   - name: "January 2026 cold snap"
     start: "2026-01-25"
     end: "2026-01-28"
-    note: "Winter cold, RT price up to $1,300."
+    note: "Winter cold, real-time price up to $1,300."
   - name: "July 2026 peak"
     start: "2026-07-21"
     end: "2026-07-22"
     note: "Highest net load in the whole period (75.3 GW), prices stayed low."
 
-# Days whose peak net load or RT price is above this percentile of their own calendar
+# Days whose peak net load or real-time price is above this percentile of their own calendar
 # year are flagged as events too, so nothing extreme is missed.
 detection:
   percentile: 99                     # within each calendar year (load grows yearly)

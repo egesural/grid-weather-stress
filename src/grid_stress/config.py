@@ -1,4 +1,4 @@
-"""Load configs/data.yaml, configs/model.yaml and configs/events.yaml into typed settings.
+"""Load the YAML files in configs/ into typed settings.
 
 Every other module gets its settings from here, so no coordinates, dates, paths or
 hyperparameters are hardcoded anywhere else. Pydantic checks types and catches typos
@@ -182,6 +182,7 @@ class Event(Section):
     start: date
     end: date
     note: str
+    load_shed: bool = False  # blackouts: measured load is not real demand
 
     @model_validator(mode="after")
     def start_before_end(self) -> "Event":
@@ -198,6 +199,35 @@ class Detection(Section):
 class EventsConfig(Section):
     events: list[Event]
     detection: Detection
+
+
+# ---------- backtest.yaml ----------
+
+
+class WalkForward(Section):
+    n_folds: int
+    workers: int
+    threads_per_worker: int
+
+
+class Farm(Section):
+    capacity_mw: float
+    capacity_factor: float
+    history_h: int
+    min_history_h: int
+    hold_back_share: float
+
+    @field_validator("capacity_factor", "hold_back_share")
+    @classmethod
+    def is_share(cls, value: float) -> float:
+        if not 0 < value <= 1:
+            raise ValueError("must be a share between 0 and 1")
+        return value
+
+
+class BacktestConfig(Section):
+    walk_forward: WalkForward
+    farm: Farm
 
 
 # ---------- loaders ----------
@@ -218,3 +248,7 @@ def load_model_config(path: Path = CONFIG_DIR / "model.yaml") -> ModelConfig:
 
 def load_events_config(path: Path = CONFIG_DIR / "events.yaml") -> EventsConfig:
     return EventsConfig(**_read_yaml(path))
+
+
+def load_backtest_config(path: Path = CONFIG_DIR / "backtest.yaml") -> BacktestConfig:
+    return BacktestConfig(**_read_yaml(path))

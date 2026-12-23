@@ -132,6 +132,8 @@ def build_dataset(
         - newest_forecast(reports["wind"], rows)
         - newest_forecast(reports["solar"], rows)
     ).values
+    # What a wind farm would sell day-ahead (backtest only, never a model input).
+    data["ercot_wind_mw"] = newest_forecast(reports["wind"], rows).values
     # Only the run allowed at issue time (cycle_time) can match: later runs never join.
     return data.merge(weather_wide(hrrr), on=["cycle_time", "valid_time"], how="left")
 

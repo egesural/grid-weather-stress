@@ -13,7 +13,14 @@ from datetime import date
 
 import pandas as pd
 
-from grid_stress.config import Detection, Event, load_data_config, load_events_config
+from grid_stress.config import DataConfig, Detection, Event, load_data_config, load_events_config
+
+
+def hourly_prices(config: DataConfig, market: str) -> pd.Series:
+    """Hub price ($/MWh) by hour end; market is "dam" (day-ahead) or "rtm" (real-time)."""
+    paths = sorted((config.paths.raw_ercot / "prices").glob(f"{market}_*.parquet"))
+    prices = pd.concat(pd.read_parquet(path) for path in paths)
+    return prices.set_index(prices["interval_start"] + pd.Timedelta(hours=1))["price"]
 
 
 def daily_extremes(actuals: pd.DataFrame, rt_prices: pd.Series, timezone: str) -> pd.DataFrame:
@@ -59,11 +66,7 @@ def main() -> None:
     config = load_data_config()
     events_config = load_events_config()
     actuals = pd.read_parquet(config.paths.processed / "actuals.parquet")
-    prices_folder = config.paths.raw_ercot / "prices"
-    rt = pd.concat(pd.read_parquet(path) for path in sorted(prices_folder.glob("rtm_*.parquet")))
-    rt_prices = rt.set_index(rt["interval_start"] + pd.Timedelta(hours=1))["price"]  # hour end
-
-    daily = daily_extremes(actuals, rt_prices, config.ercot.timezone)
+    daily = daily_extremes(actuals, hourly_prices(config, "rtm"), config.ercot.timezone)
     found = find_events(daily, events_config.detection)
     found["named_event"] = [
         matching_name(row.start, row.end, events_config.events) for row in found.itertuples()

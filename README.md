@@ -9,7 +9,7 @@ every hour of the next operating day (15–38 h ahead). The final output is a on
 backtest report: forecast vs actual during each event, early-warning lead time, plain-English
 weather drivers, and the value of the forecast for a hypothetical 50 MW West Texas wind farm.
 
-**Status:** data and model done; the event backtest and report come next.
+**Status:** data, model, event backtest and one-page report are done.
 
 ## Results so far
 
@@ -30,6 +30,20 @@ percentile) ERCOT alone is still best.
 The P10-P90 band holds 81% of all hours (the goal is 80%), but only 62% of stressed hours: the
 model still forecasts the highest net loads about 3,100 MW too low on average.
 
+### Backtest: March 2022 to November 2026
+
+The model is retrained every 90 days on earlier data only and forecasts every following day.
+
+- **Warnings:** P90 flagged 94% of stressed hours a day ahead, and 58% of its warnings were right
+  (ERCOT's forecast: 87% and 84%).
+- **Accuracy:** the 50/50 average had a 16% smaller error than ERCOT (2,031 vs 2,429 MW).
+- **Peaks:** in all 10 named events the peak hour was flagged, but it was higher than P90.
+- **Value:** a 50 MW wind farm that sold half as much day-ahead on warnings would have **lost**
+  about $421,000. The day-ahead price already includes the stress risk: even perfect knowledge of
+  the stressed hours would have lost money with this rule.
+
+Winter Storm Uri is shown in the report but not scored: only six weeks of data come before it.
+
 ## Setup
 
 ```bash
@@ -48,6 +62,8 @@ uv run python -m grid_stress.data.ercot            # ERCOT data (hours, the API 
 gh release download data-hrrr -D data/raw/hrrr/bundles   # ready-made HRRR extracts
 uv run python -m grid_stress.data.build_dataset
 uv run python -m grid_stress.models.train          # about 2 minutes, logs to MLflow
+uv run python -m grid_stress.backtest.run          # about 2 minutes, replays every day since 2022
+uv run python -m grid_stress.report.build_report   # writes data/reports/backtest_report.html
 ```
 
 ## Checks
@@ -59,12 +75,14 @@ uv run ruff check . && uv run ruff format --check . && uv run pytest
 ## Layout
 
 ```
-configs/      data.yaml (dates, weather points, HRRR variables), model.yaml, events.yaml
+configs/      data.yaml (dates, weather points, HRRR variables), model.yaml, events.yaml,
+              backtest.yaml (replay and wind farm settings)
 src/grid_stress/
   config.py   typed settings loaded from configs/
   data/       ERCOT and HRRR download, cleaning, alignment
   features.py model inputs, using only what was known at issue time
   models/     expanding-window CV, LightGBM quantile regression, baselines, metrics, SHAP
-  backtest/   extreme event finder
+  backtest/   extreme events, walk-forward replay, wind farm value, plain-English drivers
+  report/     the one-page HTML report
 tests/        pytest on small synthetic data
 ```

@@ -1,0 +1,19 @@
+# Backtest and value settings. Fixed before looking at any dollar result.
+
+walk_forward:
+  # Retrain every cv.test_days (90 days) on everything before, then forecast the next block.
+  # 19 blocks reach back to March 2022, the earliest start that leaves a year of training.
+  n_folds: 19
+  workers: 4                         # folds trained at the same time
+  threads_per_worker: 2
+
+farm:                                # hypothetical wind farm, settled at ercot.price_hub
+  capacity_mw: 50
+  # The farm follows ERCOT's total wind output, scaled so that it would have averaged this
+  # share of its capacity over the past year (a typical figure for Texas wind).
+  capacity_factor: 0.35
+  history_h: 8760                    # the past year
+  min_history_h: 720
+  # In hours with a stress warning the farm sells this share less day-ahead. The value is
+  # proportional to it: another share changes the size of the result, never its sign.
+  hold_back_share: 0.5

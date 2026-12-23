@@ -21,10 +21,10 @@ import mlflow
 import numpy as np
 import pandas as pd
 
-from grid_stress.config import ModelConfig, load_data_config, load_model_config
+from grid_stress.config import DataConfig, ModelConfig, load_data_config, load_model_config
 from grid_stress.features import build_features
 from grid_stress.models.baselines import blend, ercot_forecast, persistence
-from grid_stress.models.cv import expanding_window_folds
+from grid_stress.models.cv import Fold, expanding_window_folds
 from grid_stress.models.diagnostics import explain, mean_abs_shap, save_shap_plot
 from grid_stress.models.evaluate import coverage, mae, pinball_loss, rmse, warning_scores
 from grid_stress.models.regression import (
@@ -37,32 +37,49 @@ from grid_stress.models.regression import (
 FORECASTS = ["p50", "ercot", "blend", "persistence"]
 
 
+def run_fold(
+    fold: Fold, data: pd.DataFrame, features: pd.DataFrame, config: ModelConfig
+) -> tuple[pd.DataFrame, lgb.LGBMRegressor]:
+    """Train on one fold's past, predict its test block. Also returns the P50 model."""
+    train, train_features = data.iloc[fold.train_rows], features.iloc[fold.train_rows]
+    train_target = train["net_load_mw"]
+    models = fit_quantile_models(
+        train_features, train_target, config.target.quantiles, config.lightgbm
+    )
+    shifts = calibration_shifts(train_features, train_target, train["issue_time"], config)
+    test, test_features = data.iloc[fold.test_rows], features.iloc[fold.test_rows]
+    rows = test[["issue_time", "valid_time", "horizon_h", "net_load_mw"]].assign(
+        fold=fold.number,
+        persistence=persistence(test_features),
+        ercot=ercot_forecast(test),
+        # "Stressed" is defined by the training rows only.
+        stress_threshold_mw=np.percentile(train_target, config.stress.percentile),
+    )
+    rows = rows.join(predict_quantiles(models, test_features, shifts))
+    moved = ", ".join(f"{quantile_column(q)} {shift:+,.0f}" for q, shift in shifts.items())
+    print(f"fold {fold.number}: {len(train):,} hours, shifts in MW: {moved}", flush=True)
+    return rows.assign(blend=blend(rows["p50"], rows["ercot"])), models[0.5]
+
+
 def cross_validate(
     data: pd.DataFrame, features: pd.DataFrame, config: ModelConfig
 ) -> tuple[pd.DataFrame, lgb.LGBMRegressor]:
     """Out-of-sample predictions for every test row, and the newest fold's P50 model."""
-    results = []
-    for fold in expanding_window_folds(data["issue_time"], config.cv):
-        train, train_features = data.iloc[fold.train_rows], features.iloc[fold.train_rows]
-        train_target = train["net_load_mw"]
-        models = fit_quantile_models(
-            train_features, train_target, config.target.quantiles, config.lightgbm
-        )
-        shifts = calibration_shifts(train_features, train_target, train["issue_time"], config)
-        test = data.iloc[fold.test_rows]
-        test_features = features.iloc[fold.test_rows]
-        rows = test[["issue_time", "valid_time", "horizon_h", "net_load_mw"]].assign(
-            fold=fold.number,
-            persistence=persistence(test_features),
-            ercot=ercot_forecast(test),
-            # "Stressed" is defined by the training rows only.
-            stress_threshold_mw=np.percentile(train_target, config.stress.percentile),
-        )
-        rows = rows.join(predict_quantiles(models, test_features, shifts))
-        results.append(rows.assign(blend=blend(rows["p50"], rows["ercot"])))
-        moved = ", ".join(f"{quantile_column(q)} {shift:+,.0f}" for q, shift in shifts.items())
-        print(f"fold {fold.number}: {len(train):,} hours, shifts in MW: {moved}", flush=True)
-    return pd.concat(results), models[0.5]
+    folds = expanding_window_folds(data["issue_time"], config.cv)
+    results = [run_fold(fold, data, features, config) for fold in folds]
+    return pd.concat([rows for rows, _ in results]), results[-1][1]
+
+
+def load_inputs(
+    data_config: DataConfig, config: ModelConfig
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """The dataset, its features (same rows) and the measured hourly values."""
+    processed = data_config.paths.processed
+    data = pd.read_parquet(processed / "dataset.parquet")
+    actuals = pd.read_parquet(processed / "actuals.parquet")
+    features = build_features(data, actuals, data_config, config)
+    usable = features["net_load_recent"].notna()  # the very first day has no history yet
+    return data[usable], features[usable], actuals
 
 
 def score_group(rows: pd.DataFrame, quantiles: list[float]) -> dict[str, float]:
@@ -123,13 +140,7 @@ def log_to_mlflow(
 
 def main() -> None:
     config, data_config = load_model_config(), load_data_config()
-    processed = data_config.paths.processed
-    data = pd.read_parquet(processed / "dataset.parquet")
-    features = build_features(
-        data, pd.read_parquet(processed / "actuals.parquet"), data_config, config
-    )
-    usable = features["net_load_recent"].notna()  # the very first day has no history yet
-    data, features = data[usable], features[usable]
+    data, features, _ = load_inputs(data_config, config)
 
     predictions, median_model = cross_validate(data, features, config)
     scores, warnings = score(predictions, config.target.quantiles), score_warnings(predictions)

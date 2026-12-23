@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ERCOT grid stress backtest</title>
+<script>$plotly_js</script>
+<style>
+  :root { color-scheme: light; }
+  body { font: 16px/1.5 system-ui, sans-serif; color: #191919; background: #fff; margin: 0 auto;
+         max-width: 960px; padding: 32px 20px 48px; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; text-wrap: balance; }
+  h2 { font-size: 21px; margin: 40px 0 8px; }
+  h3 { font-size: 16px; margin: 12px 0 4px; }
+  p, ul { margin: 0 0 12px; max-width: 72ch; }
+  .muted, th { color: #666; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 24px;
+           border-block: 1px solid #ddd; padding: 20px 0; margin: 24px 0; }
+  .tiles b { display: block; font-size: 30px; line-height: 1.2; }
+  .tiles span { color: #666; font-size: 14px; display: block; }
+  select { font: inherit; padding: 6px 8px; margin-bottom: 12px; max-width: 100%; }
+  .event { display: none; }
+  .event.shown { display: block; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; width: 100%; }
+  th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid #eee; white-space: nowrap; }
+  th { font-weight: 500; vertical-align: bottom; white-space: normal; }
+  th:first-child, td:first-child { text-align: left; }
+  .narrow { max-width: 620px; }
+  @media print { select { display: none; } body { padding: 0; } }
+</style>
+</head>
+<body>
+<h1>We saw $recall of ERCOT's stressed hours a day ahead. Selling less wind on those warnings did not pay.</h1>
+<p class="muted">Backtest of day-ahead net load forecasts, $first_day to $last_day ($days days). Net load is
+electricity demand minus wind and solar: what other power plants must supply. Each forecast was made at
+10:00 Central for every hour of the next day, by a model trained only on earlier days.</p>
+
+<div class="tiles">
+  <div><b>$recall</b>of stressed hours had a warning<span>ERCOT's own forecast: $recall_ercot</span></div>
+  <div><b>$precision</b>of our warnings were right<span>ERCOT's own forecast: $precision_ercot</span></div>
+  <div><b>$blend_gain</b>smaller average error than ERCOT<span>when our forecast and ERCOT's are averaged</span></div>
+  <div><b>$value_year</b>a year for a $capacity MW wind farm<span>from selling less on warnings</span></div>
+</div>
+
+<h2>The forecast during each extreme event</h2>
+<p>Our model gave a stress warning for the peak hour in $named_warned named events below.
+But the peak itself was higher than our P90 in $named_above_band: the model sees stress coming and
+underestimates how high it goes. ERCOT's own forecast was closer at most peaks.</p>
+<label>Event: <select id="pick"></select></label>
+$events
+
+<h2>What the warnings were worth</h2>
+<p>A wind farm that sells power day-ahead and then produces less must buy the difference at the real-time
+price. We tested one rule: in every hour with a warning, sell $hold_back less day-ahead. It changed revenue by
+<b>$value_total</b> in total (about $value_share of the farm's revenue).</p>
+$value_chart
+<p>The rule paid during sudden price spikes, such as July 2022 and September 2023. It lost more on ordinary
+hot days, because the day-ahead price already includes the risk: in $cheaper_share of warned hours the
+real-time price was no higher, and on average it was $spread per MWh lower. Better stress forecasts alone would not
+fix this. The same rule changed revenue by $value_ercot with ERCOT's forecast, and by $value_perfect with
+perfect knowledge of the stressed hours.</p>
+
+<h2>All extreme periods since $first_day</h2>
+<div class="scroll"><table>
+<tr><th>Event</th><th>Starts</th><th>Peak net load (GW)</th><th>Our P50 (GW)</th><th>Our P90 (GW)</th>
+<th>ERCOT forecast (GW)</th><th>Stressed hours warned</th><th>Highest real-time price ($$/MWh)</th>
+<th>Farm value</th></tr>
+$event_table
+</table></div>
+<p class="muted">* Found by a rule: days in the top 1% of their year for net load or real-time price. A dash means
+no hour passed the stress threshold, so only the price was extreme.</p>
+
+<h2>Forecast accuracy</h2>
+<div class="scroll narrow"><table>
+<tr><th>Average error in MW (lower is better)</th><th>All hours</th><th>Stressed hours</th></tr>
+$accuracy_table
+</table></div>
+<p>Our P10–P90 band is meant to hold 80% of hours. It held $coverage of all hours and $coverage_stressed of
+stressed hours. Warnings use the high end of the band (P90), so they catch more stressed hours than ERCOT's
+forecast and are wrong more often.</p>
+
+<h2>How this was calculated</h2>
+<ul>
+<li><b>Stressed hour:</b> net load above the 95th percentile of the model's training data. A warning means our
+P90 forecast is above that level.</li>
+<li><b>Data:</b> ERCOT public reports and NOAA HRRR weather forecasts. Only values already published at 10:00
+were used.</li>
+<li><b>Retraining:</b> every 90 days, on all earlier data. The model's design was chosen on data up to November
+2025, so the results before December 2025 may look slightly better than a true live test.</li>
+<li><b>Farm:</b> hypothetical, $capacity MW, settled at $hub. Its output follows ERCOT's total wind, scaled to
+produce $capacity_factor of capacity over the past year. A real West Texas farm would differ. Without a
+warning it sells ERCOT's wind forecast, scaled the same way.</li>
+<li><b>Not included:</b> trading fees, contracts, tax credits and outages. Selling a different share less
+changes the size of the result, not whether it is a gain or a loss.</li>
+<li><b>Winter Storm Uri:</b> not in any total. ERCOT cut power to customers, so measured net load was below
+real demand, and prices were held at the cap.</li>
+</ul>
+<p class="muted">Past results do not guarantee future results. This is not financial advice.</p>
+
+<script>
+  const sections = [...document.querySelectorAll(".event")], pick = document.getElementById("pick");
+  sections.forEach(section => pick.add(new Option(section.dataset.name)));
+  function show(name) {
+    sections.forEach(section => section.classList.toggle("shown", section.dataset.name === name));
+    document.querySelectorAll(".event.shown .js-plotly-plot").forEach(plot => Plotly.Plots.resize(plot));
+  }
+  pick.addEventListener("change", () => show(pick.value));
+  window.addEventListener("load", () => show(pick.value));
+</script>
+</body>
+</html>
