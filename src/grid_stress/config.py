@@ -141,6 +141,10 @@ class CV(Section):
     gap_h: int
 
 
+class Calibration(Section):
+    days: int
+
+
 class Mlflow(Section):
     tracking_db: Path
     artifacts_dir: Path
@@ -158,6 +162,7 @@ class ModelConfig(Section):
     stress: Stress
     cv: CV
     lightgbm: dict  # passed straight to LightGBM, so we don't re-declare every parameter
+    calibration: Calibration
     mlflow: Mlflow
 
     @model_validator(mode="after")

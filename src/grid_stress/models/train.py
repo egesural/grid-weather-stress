@@ -28,6 +28,7 @@ from grid_stress.models.cv import expanding_window_folds
 from grid_stress.models.diagnostics import explain, mean_abs_shap, save_shap_plot
 from grid_stress.models.evaluate import coverage, mae, pinball_loss, rmse, warning_scores
 from grid_stress.models.regression import (
+    calibration_shifts,
     fit_quantile_models,
     predict_quantiles,
     quantile_column,
@@ -42,10 +43,12 @@ def cross_validate(
     """Out-of-sample predictions for every test row, and the newest fold's P50 model."""
     results = []
     for fold in expanding_window_folds(data["issue_time"], config.cv):
-        train_target = data["net_load_mw"].iloc[fold.train_rows]
+        train, train_features = data.iloc[fold.train_rows], features.iloc[fold.train_rows]
+        train_target = train["net_load_mw"]
         models = fit_quantile_models(
-            features.iloc[fold.train_rows], train_target, config.target.quantiles, config.lightgbm
+            train_features, train_target, config.target.quantiles, config.lightgbm
         )
+        shifts = calibration_shifts(train_features, train_target, train["issue_time"], config)
         test = data.iloc[fold.test_rows]
         test_features = features.iloc[fold.test_rows]
         rows = test[["issue_time", "valid_time", "horizon_h", "net_load_mw"]].assign(
@@ -55,9 +58,10 @@ def cross_validate(
             # "Stressed" is defined by the training rows only.
             stress_threshold_mw=np.percentile(train_target, config.stress.percentile),
         )
-        rows = rows.join(predict_quantiles(models, test_features))
+        rows = rows.join(predict_quantiles(models, test_features, shifts))
         results.append(rows.assign(blend=blend(rows["p50"], rows["ercot"])))
-        print(f"fold {fold.number}: trained on {len(train_target):,} hours", flush=True)
+        moved = ", ".join(f"{quantile_column(q)} {shift:+,.0f}" for q, shift in shifts.items())
+        print(f"fold {fold.number}: {len(train):,} hours, shifts in MW: {moved}", flush=True)
     return pd.concat(results), models[0.5]
 
 
@@ -107,6 +111,7 @@ def log_to_mlflow(
     mlflow.set_experiment(name)
     with mlflow.start_run(run_name="lgbm-quantile") as run:
         mlflow.log_params({f"cv_{key}": value for key, value in config.cv.model_dump().items()})
+        mlflow.log_param("calibration_days", config.calibration.days)
         mlflow.log_params({f"lgbm_{key}": value for key, value in config.lightgbm.items()})
         for group, metrics in scores.iterrows():
             mlflow.log_metrics({f"{key}_{group}": value for key, value in metrics.items()})

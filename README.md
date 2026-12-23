@@ -19,16 +19,16 @@ hour of the next day. Mean absolute error in MW, lower is better:
 | Forecast | All hours | Stressed hours |
 |---|---|---|
 | Same hour, last known day | 6,455 | 5,997 |
-| This model (P50) | 2,993 | 3,942 |
+| This model (P50) | 2,710 | 3,561 |
 | ERCOT's own forecast | 2,645 | **2,151** |
-| 50/50 average of this model and ERCOT | **2,174** | 2,580 |
+| 50/50 average of this model and ERCOT | **2,101** | 2,408 |
 
-On its own the model does not beat ERCOT, but it adds information: the plain average is 18%
+On its own the model is slightly behind ERCOT, but it adds information: the plain average is 21%
 better than ERCOT overall. In stressed hours (net load above the training data's 95th
 percentile) ERCOT alone is still best.
 
-Known limits: the P10-P90 band holds 64% of hours instead of the intended 80%, the model
-forecasts the highest-load hours too low, and wind weather comes from only two locations.
+The P10-P90 band holds 81% of all hours (the goal is 80%), but only 62% of stressed hours: the
+model still forecasts the highest net loads about 3,100 MW too low on average.
 
 ## Setup
 
@@ -47,7 +47,7 @@ Parquet files ever reach your machine.
 uv run python -m grid_stress.data.ercot            # ERCOT data (hours, the API is rate limited)
 gh release download data-hrrr -D data/raw/hrrr/bundles   # ready-made HRRR extracts
 uv run python -m grid_stress.data.build_dataset
-uv run python -m grid_stress.models.train          # about 1 minute, logs to MLflow
+uv run python -m grid_stress.models.train          # about 2 minutes, logs to MLflow
 ```
 
 ## Checks

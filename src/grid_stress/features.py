@@ -57,16 +57,22 @@ def recent_same_hour(
 
 
 def weather_features(data: pd.DataFrame, config: DataConfig, base_c: float) -> pd.DataFrame:
-    """Temperature and humidity in the cities, wind and sun where the plants are."""
+    """Temperature and humidity in the cities, wind and sun where the plants are.
+
+    Each point only gives the weather that matters for its kind. Giving the model every
+    variable at every point doubled the inputs and did worse in stressed hours.
+    """
     columns = {}
     for point in config.weather_points:
         name = point.name
-        columns[f"temp_{name}"] = data[f"t2m_{name}"] - KELVIN
-        columns[f"wind80_{name}"] = np.hypot(data[f"u80_{name}"], data[f"v80_{name}"])
-        columns[f"sun_{name}"] = data[f"dswrf_{name}"]
-        columns[f"cloud_{name}"] = data[f"tcc_{name}"]
         if point.kind == "load":
+            columns[f"temp_{name}"] = data[f"t2m_{name}"] - KELVIN
             columns[f"dewpoint_{name}"] = data[f"d2m_{name}"] - KELVIN
+        elif point.kind == "wind":
+            columns[f"wind80_{name}"] = np.hypot(data[f"u80_{name}"], data[f"v80_{name}"])
+        else:
+            columns[f"sun_{name}"] = data[f"dswrf_{name}"]
+            columns[f"cloud_{name}"] = data[f"tcc_{name}"]
     features = pd.DataFrame(columns)
 
     cities = [point.name for point in config.weather_points if point.kind == "load"]

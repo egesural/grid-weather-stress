@@ -42,6 +42,11 @@ lightgbm:
   random_state: 42
   verbose: -1                        # silence LightGBM's training log
 
+calibration:
+  # The raw P10-P90 band is too narrow on new data. Hold out the newest days of the training
+  # data, measure how far each quantile misses there, and shift it by that much.
+  days: 180                          # 90 and 365 days did about the same before the test folds
+
 mlflow:                              # local files, no server needed
   tracking_db: "mlflow.db"
   artifacts_dir: "mlruns"
