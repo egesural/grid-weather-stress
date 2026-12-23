@@ -24,7 +24,7 @@ HRRR_ATTRS = {
     "GRIB_Latin2InDegrees": 38.5,
     "GRIB_LaDInDegrees": 38.5,
     "GRIB_LoVInDegrees": 262.5,
-    "GRIB_latitudeOfFirstGridPointInDegrees": 28.0,
+    "GRIB_latitudeOfFirstGridPointInDegrees": 25.0,
     "GRIB_longitudeOfFirstGridPointInDegrees": 255.0,  # = -105.0
     "GRIB_DxInMetres": 3000.0,
     "GRIB_DyInMetres": 3000.0,
@@ -65,7 +65,7 @@ def test_bilinear_interpolation_is_exact_for_a_linear_field():
     # Bilinear interpolation reproduces any field that is linear in x and y exactly,
     # so the result tells us the projection and coordinates are set up correctly.
     proj = hrrr_projection(HRRR_ATTRS)
-    x0, y0 = proj(-105.0, 28.0)
+    x0, y0 = proj(-105.0, 25.0)
     x = x0 + np.arange(600) * 3000.0
     y = y0 + np.arange(600) * 3000.0
     xx, yy = np.meshgrid(x, y)

@@ -13,13 +13,29 @@ dates:
 # Load points sit in the big cities, wind/solar points in the generation regions.
 # Net load = load - wind - solar, so the model needs weather at all three kinds of places.
 weather_points:
-  - {name: houston,      kind: load,  lat: 29.76, lon: -95.37}
-  - {name: dfw,          kind: load,  lat: 32.90, lon: -97.04}
-  - {name: austin,       kind: load,  lat: 30.27, lon: -97.74}
-  - {name: san_antonio,  kind: load,  lat: 29.42, lon: -98.49}
-  - {name: west_wind,    kind: wind,  lat: 32.47, lon: -100.41}  # Sweetwater area
-  - {name: panhandle,    kind: wind,  lat: 35.20, lon: -101.80}  # Amarillo area
-  - {name: far_west,     kind: solar, lat: 31.40, lon: -103.10}  # Pecos / Fort Stockton area
+  - {name: houston,       kind: load,  lat: 29.76, lon: -95.37}
+  - {name: dfw,           kind: load,  lat: 32.90, lon: -97.04}
+  - {name: austin,        kind: load,  lat: 30.27, lon: -97.74}
+  - {name: san_antonio,   kind: load,  lat: 29.42, lon: -98.49}
+  - {name: rio_grande,    kind: load,  lat: 26.20, lon: -98.23}   # McAllen
+  - {name: midland,       kind: load,  lat: 32.00, lon: -102.08}  # oil fields
+  # Wind: spread like the fleet (West, Panhandle, North, Gulf coast, South Texas).
+  - {name: west_wind,     kind: wind,  lat: 32.47, lon: -100.41}  # Sweetwater area
+  - {name: panhandle,     kind: wind,  lat: 35.20, lon: -101.80}  # Amarillo area
+  - {name: south_plains,  kind: wind,  lat: 34.00, lon: -101.30}  # Floydada area
+  - {name: mccamey,       kind: wind,  lat: 31.15, lon: -102.20}
+  - {name: concho,        kind: wind,  lat: 31.70, lon: -100.30}  # San Angelo area
+  - {name: north_wind,    kind: wind,  lat: 33.60, lon: -98.60}   # Wichita Falls area
+  - {name: gulf_coast,    kind: wind,  lat: 27.10, lon: -97.65}   # Kenedy County
+  - {name: coastal_bend,  kind: wind,  lat: 28.00, lon: -97.45}   # Corpus Christi area
+  - {name: south_wind,    kind: wind,  lat: 27.40, lon: -98.90}   # inland, near Laredo
+  # Solar: the far west has the most, but new farms are being built across the state.
+  - {name: far_west,      kind: solar, lat: 31.40, lon: -103.10}  # Pecos / Fort Stockton area
+  - {name: permian_solar, kind: solar, lat: 32.30, lon: -102.60}  # Andrews area
+  - {name: central_solar, kind: solar, lat: 31.90, lon: -97.20}   # Hill County
+  - {name: coast_solar,   kind: solar, lat: 29.30, lon: -96.20}   # Wharton County
+  - {name: south_solar,   kind: solar, lat: 28.90, lon: -99.10}   # Frio County
+  - {name: north_solar,   kind: solar, lat: 33.60, lon: -95.60}   # Lamar County
 
 ercot:
   timezone: "US/Central"       # ERCOT timestamps are Central time; we convert to UTC on ingest
