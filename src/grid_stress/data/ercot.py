@@ -151,8 +151,7 @@ def main() -> None:
             fetch = partial(fetch_price_year, market, year, config)
             with_retries(fetch, f"{market} {year}", config)
 
-    # One extra day: the load posted on day D covers day D - 1, so the last day's load
-    # arrives the morning after.
+    # One extra day: the last forecast is made on `end` and covers the day after.
     for day in pd.date_range(start, end + timedelta(days=1), freq="D").date:
         print(f"ERCOT {day}", flush=True)
         for report in API_REPORTS:

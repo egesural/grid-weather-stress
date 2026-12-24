@@ -261,6 +261,32 @@ class BacktestConfig(Section):
     holdout: Holdout
 
 
+# ---------- live.yaml ----------
+
+
+class LiveFiles(Section):
+    model: Path
+    forecasts: Path
+    renewable_peaks: Path
+    raw_ercot: Path
+
+    @field_validator("*", mode="after")
+    @classmethod
+    def make_absolute(cls, path: Path) -> Path:
+        return path if path.is_absolute() else PROJECT_ROOT / path
+
+
+class LiveInputs(Section):
+    history_days: int
+    publication_window_h: int
+
+
+class LiveConfig(Section):
+    files: LiveFiles
+    inputs: LiveInputs
+    replay_days: int
+
+
 # ---------- loaders ----------
 
 
@@ -283,3 +309,7 @@ def load_events_config(path: Path = CONFIG_DIR / "events.yaml") -> EventsConfig:
 
 def load_backtest_config(path: Path = CONFIG_DIR / "backtest.yaml") -> BacktestConfig:
     return BacktestConfig(**_read_yaml(path))
+
+
+def load_live_config(path: Path = CONFIG_DIR / "live.yaml") -> LiveConfig:
+    return LiveConfig(**_read_yaml(path))

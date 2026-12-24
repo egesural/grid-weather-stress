@@ -1,0 +1,15 @@
+# Live forecast: one forecast every day, saved before the forecast day begins and never changed.
+
+files:
+  model: "data/live/model.joblib"
+  forecasts: "data/live/forecasts"            # one CSV per forecast day
+  renewable_peaks: "data/live/renewable_peaks.csv"
+  raw_ercot: "data/live/raw_ercot"            # only used to fill renewable_peaks at the start
+
+inputs:
+  # The features look back 7 full days. ERCOT's public site keeps wind and solar reports for
+  # about a week, and each report lists the last 48 hours, so one short window a day is enough.
+  history_days: 7
+  publication_window_h: 2                     # reports from the 2 hours before issue time
+
+replay_days: 90                               # days checked against the backtest

@@ -79,6 +79,18 @@ uv run python -m grid_stress.backtest.battery      # the battery plans
 uv run python -m grid_stress.report.build_report   # writes data/reports/backtest_report.html
 ```
 
+### Live forecast (being set up)
+
+```bash
+uv run python -m grid_stress.live.model            # train on all data and save the model
+uv run python -m grid_stress.live.seed_peaks       # once: recent wind and solar peaks
+uv run python -m grid_stress.live.replay           # check: past days must match the backtest
+uv run python -m grid_stress.live.forecast         # daily after 10:00 Central: forecast tomorrow
+```
+
+The daily job needs no ERCOT key. It uses only data published by 10:00, saves each forecast once
+before the forecast day begins, and never fills in a missed day.
+
 ## Checks
 
 ```bash
