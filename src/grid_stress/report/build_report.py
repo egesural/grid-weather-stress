@@ -242,6 +242,36 @@ def second_rule_numbers(result: pd.DataFrame) -> dict[str, str]:
     }
 
 
+PLAN_NAMES = {
+    "usual: day-ahead": "Usual plan: hours and sales at day-ahead prices",
+    "day-ahead hours, real-time prices": "Same hours, sold in real time",
+    "ERCOT forecast, every day": "Hours from ERCOT's forecast, real time",
+    "ERCOT forecast, stress warning": "Hours from ERCOT's forecast on its stress warnings",
+    "perfect": "Real-time prices known in advance (impossible)",
+}
+
+
+def battery_table(plans: pd.DataFrame) -> str:
+    """Revenue in the test period: our chosen version next to the plans without our forecast."""
+    shown = plans[~plans["is_ours"] | plans["is_best"]].sort_values("tested_on", ascending=False)
+    rows = []
+    for plan in shown.itertuples():
+        label = "<b>Our chosen plan</b>" if plan.is_ours else PLAN_NAMES[plan.plan]
+        rows.append(f"<tr><td>{label}</td><td>${plan.tested_on / 1000:,.0f},000</td></tr>")
+    return "".join(rows)
+
+
+def battery_numbers(result: pd.Series) -> dict[str, str]:
+    """Numbers for the text about the battery (backtest/battery.py)."""
+    return {
+        "battery_extra": dollars(result["over_usual"]),
+        "battery_low": dollars(result["usual_low"]),
+        "battery_high": dollars(result["usual_high"]),
+        "auction_blend": f"${result['auction_blend'] / 1e6:.2f} million",
+        "auction_ercot": f"${result['auction_ercot'] / 1e6:.2f} million",
+    }
+
+
 def main() -> None:
     config, settings = load_data_config(), load_backtest_config()
     timezone = config.ercot.timezone
@@ -273,7 +303,12 @@ def main() -> None:
     year = (hours["valid_time"] - pd.Timedelta(hours=1)).dt.tz_convert(timezone).dt.year
     page = Template(TEMPLATE.read_text()).substitute(
         headline_numbers(hours, events)
-        | second_rule_numbers(pd.read_parquet(folder / "disagreement_result.parquet")),
+        | second_rule_numbers(pd.read_parquet(folder / "disagreement_result.parquet"))
+        | battery_numbers(pd.read_parquet(folder / "battery_result.parquet").iloc[0]),
+        battery_table=battery_table(pd.read_parquet(folder / "battery_plans.parquet")),
+        battery_mw=f"{settings.battery.power_mw:.0f}",
+        battery_hours=settings.battery.duration_h,
+        battery_efficiency=percent(settings.battery.efficiency),
         plotly_js=get_plotlyjs(),
         events="".join(sections),
         event_table=event_table(events),
@@ -283,7 +318,7 @@ def main() -> None:
         capacity_factor=percent(settings.farm.capacity_factor),
         hold_back=percent(settings.farm.hold_back_share),
         rule_share=percent(settings.disagreement.change_share),
-        rule_start=f"{settings.disagreement.test_start:%B %Y}",
+        rule_start=f"{settings.holdout.test_start:%B %Y}",
         hub=config.ercot.price_hub,
     )
     out_path = config.paths.reports / "backtest_report.html"

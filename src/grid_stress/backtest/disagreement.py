@@ -14,7 +14,9 @@ import numpy as np
 import pandas as pd
 
 from grid_stress.config import (
+    BacktestConfig,
     Disagreement,
+    Holdout,
     load_backtest_config,
     load_data_config,
 )
@@ -56,7 +58,7 @@ def compare_versions(
     return pd.DataFrame(rows).sort_values("value", ascending=False, ignore_index=True)
 
 
-def weekly_range(value: pd.Series, weeks: pd.Series, settings: Disagreement) -> tuple[float, float]:
+def weekly_range(value: pd.Series, weeks: pd.Series, settings: Holdout) -> tuple[float, float]:
     """90% range of the total when whole weeks are drawn again at random.
 
     Weeks and not hours, because prices during one heat wave move together.
@@ -68,7 +70,7 @@ def weekly_range(value: pd.Series, weeks: pd.Series, settings: Disagreement) -> 
 
 
 def shuffled_values(
-    hours: pd.DataFrame, action: pd.Series, settings: Disagreement, capacity_mw: float
+    hours: pd.DataFrame, action: pd.Series, share: float, capacity_mw: float, settings: Holdout
 ) -> np.ndarray:
     """Totals when each day's actions are moved to a random other day.
 
@@ -82,23 +84,22 @@ def shuffled_values(
     totals = []
     for _ in range(settings.resamples):
         moved = days.to_numpy()[rng.permutation(len(days))][row, column]
-        totals.append(rule_value(hours, moved, settings.change_share, capacity_mw).sum())
+        totals.append(rule_value(hours, moved, share, capacity_mw).sum())
     return np.array(totals)
 
 
-def evaluate(
-    hours: pd.DataFrame, version: pd.Series, settings: Disagreement, capacity_mw: float
-) -> dict:
+def evaluate(hours: pd.DataFrame, version: pd.Series, settings: BacktestConfig) -> dict:
     """Value of one version, its 90% range and how often random days do as well."""
+    share, capacity_mw = settings.disagreement.change_share, settings.farm.capacity_mw
     action = direction(hours, version["threshold_mw"], version["both_ways"])
-    value = rule_value(hours, action, settings.change_share, capacity_mw)
+    value = rule_value(hours, action, share, capacity_mw)
     weeks = hours["valid_time"].dt.tz_localize(None).dt.to_period("W")
-    low, high = weekly_range(value, weeks, settings)
+    low, high = weekly_range(value, weeks, settings.holdout)
     # Needs no forecast. Added after the first test run, to see whether the gain is only the
     # usual gap between day-ahead and real-time prices. It played no part in the choice.
     every_hour = pd.Series(-1, index=hours.index)
-    always_more = rule_value(hours, every_hour, settings.change_share, capacity_mw)
-    shuffled = shuffled_values(hours, action, settings, capacity_mw)
+    always_more = rule_value(hours, every_hour, share, capacity_mw)
+    shuffled = shuffled_values(hours, action, share, capacity_mw, settings.holdout)
     return {
         "threshold_mw": version["threshold_mw"],
         "both_ways": version["both_ways"],
@@ -119,17 +120,17 @@ def evaluate(
 
 def main() -> None:
     config, settings = load_data_config(), load_backtest_config()
-    rule, capacity = settings.disagreement, settings.farm.capacity_mw
     folder = config.paths.reports / "backtest"
     hours = pd.read_parquet(folder / "hours.parquet")
     day = (hours["valid_time"] - pd.Timedelta(hours=1)).dt.tz_convert(config.ercot.timezone).dt.date
-    early, late = hours[day < rule.test_start], hours[day >= rule.test_start]
+    is_late = day >= settings.holdout.test_start
+    early, late = hours[~is_late], hours[is_late]
 
-    versions = compare_versions(early, rule, capacity)
+    versions = compare_versions(early, settings.disagreement, settings.farm.capacity_mw)
     print(versions.round(0).to_string())
     results = pd.DataFrame(
         {
-            name: evaluate(rows, versions.iloc[0], rule, capacity)
+            name: evaluate(rows, versions.iloc[0], settings)
             for name, rows in (("chosen_on", early), ("tested_on", late))
         }
     ).T

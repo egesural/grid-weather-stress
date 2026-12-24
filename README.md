@@ -46,6 +46,10 @@ The model is retrained every 90 days on earlier data only and forecasts every fo
   2022-2024 and tested once on 2025-2026. It earned $86,000, but the 90% range includes zero, and
   selling more day-ahead in every hour earned more ($206,000) without any forecast. Not proof of value.
 
+- **Battery:** a 50 MW, 2-hour battery that traded in real time on days when our forecast peak was above
+  ERCOT's earned $82,000 less than simply trading day-ahead (2025-2026). ERCOT's free forecast was
+  also as good as ours for choosing day-ahead hours.
+
 Winter Storm Uri is shown in the report but not scored: only six weeks of data come before it.
 
 ## Setup
@@ -68,6 +72,7 @@ uv run python -m grid_stress.data.build_dataset
 uv run python -m grid_stress.models.train          # about 2 minutes, logs to MLflow
 uv run python -m grid_stress.backtest.run          # about 2 minutes, replays every day since 2022
 uv run python -m grid_stress.backtest.disagreement # the second selling rule
+uv run python -m grid_stress.backtest.battery      # the battery plans
 uv run python -m grid_stress.report.build_report   # writes data/reports/backtest_report.html
 ```
 
@@ -81,13 +86,14 @@ uv run ruff check . && uv run ruff format --check . && uv run pytest
 
 ```
 configs/      data.yaml (dates, weather points, HRRR variables), model.yaml, events.yaml,
-              backtest.yaml (replay and wind farm settings)
+              backtest.yaml (replay, wind farm and battery settings)
 src/grid_stress/
   config.py   typed settings loaded from configs/
   data/       ERCOT and HRRR download, cleaning, alignment
   features.py model inputs, using only what was known at issue time
   models/     expanding-window CV, LightGBM quantile regression, baselines, metrics, SHAP
-  backtest/   extreme events, walk-forward replay, wind farm value, plain-English drivers
+  backtest/   extreme events, walk-forward replay, wind farm and battery value,
+              plain-English drivers
   report/     the one-page HTML report
 tests/        pytest on small synthetic data
 ```

@@ -130,6 +130,6 @@ def test_rule_earns_or_loses_the_spread_and_respects_farm_size():
 def test_shuffling_days_keeps_the_number_of_actions():
     # Same prices every day, so moving the action to another day changes nothing.
     hours = disagreement_hours([3_000, 0, 0, 0])
-    settings = load_backtest_config().disagreement.model_copy(update={"resamples": 20})
-    totals = shuffled_values(hours, direction(hours, 2_000, True), settings, 50)
+    settings = load_backtest_config().holdout.model_copy(update={"resamples": 20})
+    totals = shuffled_values(hours, direction(hours, 2_000, True), 0.5, 50, settings)
     assert set(totals.tolist()) == {2_000.0}

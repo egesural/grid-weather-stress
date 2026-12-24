@@ -229,6 +229,17 @@ class Disagreement(Section):
     thresholds_mw: list[float]
     both_ways: list[bool]
     change_share: float
+
+
+class Battery(Section):
+    power_mw: float
+    duration_h: int
+    efficiency: float
+    hours_from: list[Literal["p50", "blend"]]
+    days: list[Literal["every day", "stress warning", "our peak above ERCOT"]]
+
+
+class Holdout(Section):
     test_start: date
     resamples: int
     random_state: int
@@ -238,6 +249,8 @@ class BacktestConfig(Section):
     walk_forward: WalkForward
     farm: Farm
     disagreement: Disagreement
+    battery: Battery
+    holdout: Holdout
 
 
 # ---------- loaders ----------

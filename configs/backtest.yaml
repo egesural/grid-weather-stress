@@ -24,7 +24,20 @@ disagreement:
   thresholds_mw: [1000, 2000, 3000, 4000, 5000]  # how large a "clear" disagreement is
   both_ways: [false, true]           # false: only sell less; true: also sell more when ours is lower
   change_share: 0.5                  # sell this share less (or more) day-ahead
-  # The best version on the days before this date is tested once on the days from it on.
+
+# Hypothetical battery at ercot.price_hub: one charge and one discharge every day. Plans and
+# rivals were written down before looking at any result.
+battery:
+  power_mw: 50
+  duration_h: 2                      # hours of charging, and of discharging
+  efficiency: 0.85                   # share of the charged energy that comes back out
+  # Our plan trades in real time on some days, in the hours of lowest and highest forecast
+  # net load. Every combination of hours and days below is one version.
+  hours_from: ["p50", "blend"]
+  days: ["every day", "stress warning", "our peak above ERCOT"]
+
+# Any rule with several versions: the best one before this date is tested on the days after.
+holdout:
   test_start: "2025-01-01"
   # Resampled weeks give the 90% range; shuffled days show what luck alone would earn.
   resamples: 5000

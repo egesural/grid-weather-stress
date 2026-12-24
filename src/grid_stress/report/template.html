@@ -31,7 +31,7 @@
 </style>
 </head>
 <body>
-<h1>We saw $recall of ERCOT's stressed hours a day ahead. Selling less wind on those warnings did not pay.</h1>
+<h1>We saw $recall of ERCOT's stressed hours a day ahead. Trading on the forecast did not beat simpler plans.</h1>
 <p class="muted">Backtest of day-ahead net load forecasts, $first_day to $last_day ($days days). Net load is
 electricity demand minus wind and solar: what other power plants must supply. Each forecast was made at
 10:00 Central for every hour of the next day, by a model trained only on earlier days.</p>
@@ -71,6 +71,22 @@ sold $rule_share more in every hour, with no forecast at all, would have earned 
 prices were usually above real-time prices. Selling power that may not be produced also risks large losses in a
 price spike.</p>
 
+<h2>Would a battery do better?</h2>
+<p>A battery charges in cheap hours and discharges in expensive ones, so knowing the tight hours could help. We
+tested a $battery_mw MW battery that runs for $battery_hours hours, once a day. Its usual plan picks the hours
+by day-ahead price and sells day-ahead. Our plan leaves the usual one on days when our forecast peak is above
+ERCOT's: it then picks the hours from the average of both forecasts and trades in real time. That was the best of
+six versions before $rule_start. Revenue from then on:</p>
+<div class="scroll narrow"><table>
+<tr><th>Plan</th><th>Revenue</th></tr>
+$battery_table
+</table></div>
+<p>The difference between our plan and the usual plan was <b>$battery_extra</b> (90% range $battery_low to $battery_high).
+Real-time price spikes were too rare to make up for giving up the higher day-ahead prices.</p>
+<p>The usual plan looks better here than it could be in practice, because bids are due before day-ahead prices are known. So we also chose
+the day-ahead hours from forecasts alone: $auction_ercot with ERCOT's free forecast, $auction_blend with the
+average of ours and ERCOT's.</p>
+
 <h2>All extreme periods since $first_day</h2>
 <div class="scroll"><table>
 <tr><th>Event</th><th>Starts</th><th>Peak net load (GW)</th><th>Our P50 (GW)</th><th>Our P90 (GW)</th>
@@ -101,6 +117,9 @@ were used.</li>
 <li><b>Farm:</b> hypothetical, $capacity MW, settled at $hub. Its output follows ERCOT's total wind, scaled to
 produce $capacity_factor of capacity over the past year. A real West Texas farm would differ. Without a
 warning it sells ERCOT's wind forecast, scaled the same way.</li>
+<li><b>Battery:</b> hypothetical, settled at $hub. $battery_efficiency of the charged energy comes back out. Every plan
+runs one full cycle a day, so wear is the same. Payments for grid services (ancillary services), an important income
+for Texas batteries, are not included.</li>
 <li><b>Not included:</b> trading fees, contracts, tax credits and outages. Selling a different share less
 changes the size of the result, not whether it is a gain or a loss.</li>
 <li><b>Winter Storm Uri:</b> not in any total. ERCOT cut power to customers, so measured net load was below
