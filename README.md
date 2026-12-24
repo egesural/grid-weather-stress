@@ -19,36 +19,39 @@ hour of the next day. Mean absolute error in MW, lower is better:
 | Forecast | All hours | Stressed hours |
 |---|---|---|
 | Same hour, last known day | 6,455 | 5,997 |
-| This model (P50) | 2,710 | 3,561 |
-| ERCOT's own forecast | 2,645 | **2,151** |
-| 50/50 average of this model and ERCOT | **2,101** | 2,408 |
+| This model (P50) | 2,568 | 2,762 |
+| ERCOT's own forecast | 2,645 | 2,151 |
+| 50/50 average of this model and ERCOT | **2,049** | **2,134** |
 
-On its own the model is slightly behind ERCOT, but it adds information: the plain average is 21%
-better than ERCOT overall. In stressed hours (net load above the training data's 95th
-percentile) ERCOT alone is still best.
+On its own the model is 3% better than ERCOT, and the plain average of the two is 23% better. In
+stressed hours (net load above the training data's 95th percentile) ERCOT alone is clearly better
+than the model alone, and about equal to the average.
 
-The P10-P90 band holds 81% of all hours (the goal is 80%), but only 62% of stressed hours: the
-model still forecasts the highest net loads about 3,100 MW too low on average.
+The P10-P90 band holds 81% of all hours (the goal is 80%) and 76% of stressed hours.
 
 ### Backtest: March 2022 to November 2026
 
 The model is retrained every 90 days on earlier data only and forecasts every following day.
 
-- **Warnings:** P90 flagged 94% of stressed hours a day ahead, and 58% of its warnings were right
+- **Warnings:** P90 flagged 96% of stressed hours a day ahead, and 57% of its warnings were right
   (ERCOT's forecast: 87% and 84%).
-- **Accuracy:** the 50/50 average had a 16% smaller error than ERCOT (2,031 vs 2,429 MW).
-- **Peaks:** in all 10 named events the peak hour was flagged, but it was higher than P90.
+- **Accuracy:** the 50/50 average had an 18% smaller error than ERCOT (1,980 vs 2,429 MW).
+- **Peaks:** in all 10 named events the peak hour was flagged, and in 6 of them the peak was inside
+  the P10-P90 band.
 - **Value:** a 50 MW wind farm that sold half as much day-ahead on warnings would have **lost**
-  about $421,000. The day-ahead price already includes the stress risk: even perfect knowledge of
+  about $468,000. The day-ahead price already includes the stress risk: even perfect knowledge of
   the stressed hours would have lost money with this rule.
 
-- **Second rule:** acting only when our forecast differs from ERCOT's by more than 3 GW was chosen on
-  2022-2024 and tested once on 2025-2026. It earned $86,000, but the 90% range includes zero, and
+- **Second rule:** acting only when our forecast differs from ERCOT's by more than 5 GW was chosen on
+  2022-2024 and tested on 2025-2026. It earned $80,000, but the 90% range includes zero, and
   selling more day-ahead in every hour earned more ($206,000) without any forecast. Not proof of value.
 
 - **Battery:** a 50 MW, 2-hour battery that traded in real time on days when our forecast peak was above
-  ERCOT's earned $82,000 less than simply trading day-ahead (2025-2026). ERCOT's free forecast was
+  ERCOT's earned $93,000 less than simply trading day-ahead (2025-2026). ERCOT's free forecast was
   also as good as ours for choosing day-ahead hours.
+
+Both of these were first tested with an older model and repeated after improving it, so 2025-2026 is no
+longer a fresh test for trading rules.
 
 Winter Storm Uri is shown in the report but not scored: only six weeks of data come before it.
 
@@ -69,8 +72,8 @@ Parquet files ever reach your machine.
 uv run python -m grid_stress.data.ercot            # ERCOT data (hours, the API is rate limited)
 gh release download data-hrrr -D data/raw/hrrr/bundles   # ready-made HRRR extracts
 uv run python -m grid_stress.data.build_dataset
-uv run python -m grid_stress.models.train          # about 2 minutes, logs to MLflow
-uv run python -m grid_stress.backtest.run          # about 2 minutes, replays every day since 2022
+uv run python -m grid_stress.models.train          # about 4 minutes, logs to MLflow
+uv run python -m grid_stress.backtest.run          # about 6 minutes, replays every day since 2022
 uv run python -m grid_stress.backtest.disagreement # the second selling rule
 uv run python -m grid_stress.backtest.battery      # the battery plans
 uv run python -m grid_stress.report.build_report   # writes data/reports/backtest_report.html

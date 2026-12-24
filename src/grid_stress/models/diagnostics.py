@@ -6,7 +6,6 @@ The average size of a feature's contributions ranks how important it is overall.
 
 from pathlib import Path
 
-import lightgbm as lgb
 import matplotlib
 
 matplotlib.use("Agg")  # draw to files, never open a window
@@ -16,9 +15,33 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import shap  # noqa: E402
 
+from grid_stress.config import ModelConfig  # noqa: E402
+from grid_stress.models.linear import linear_contributions  # noqa: E402
+from grid_stress.models.regression import QuantileModels  # noqa: E402
 
-def explain(model: lgb.LGBMRegressor, features: pd.DataFrame) -> shap.Explanation:
-    return shap.TreeExplainer(model)(features)
+
+def explain(
+    models: QuantileModels, features: pd.DataFrame, config: ModelConfig
+) -> shap.Explanation:
+    """MW per feature for the P50 forecast: starting points plus tree corrections, averaged."""
+    recent_trees, linear_trees = (
+        shap.TreeExplainer(trees[0.5])(features)
+        for trees in (models.from_recent, models.from_linear)
+    )
+    # What the two starting points add, compared with the average training hour.
+    starts = linear_contributions(models.linear, features, config.linear)
+    average = models.linear[0].mean_[config.linear.features.index("net_load_recent")]
+    starts["net_load_recent"] += features["net_load_recent"] - average
+    starts = starts.reindex(columns=features.columns, fill_value=0).to_numpy()
+    base = (
+        recent_trees.base_values + average + linear_trees.base_values + models.linear[1].intercept_
+    ) / 2
+    return shap.Explanation(
+        values=(recent_trees.values + linear_trees.values + starts) / 2,
+        base_values=base,
+        data=features.to_numpy(),
+        feature_names=list(features.columns),
+    )
 
 
 def mean_abs_shap(explanation: shap.Explanation) -> pd.Series:

@@ -212,7 +212,13 @@ def headline_numbers(hours: pd.DataFrame, events: pd.DataFrame) -> dict[str, str
         "coverage": percent(band["all"]),
         "coverage_stressed": percent(band["stressed"]),
         "named_warned": count_of(named["peak_warned"]),
-        "named_above_band": count_of(named["peak_net_load_mw"] > named["peak_p90"]),
+        "named_in_band": count_of(
+            named["peak_net_load_mw"].between(named["peak_p10"], named["peak_p90"])
+        ),
+        "named_closer": count_of(
+            (named["peak_p50"] - named["peak_net_load_mw"]).abs()
+            < (named["peak_ercot"] - named["peak_net_load_mw"]).abs()
+        ),
         "value_total": dollars(value),
         "value_year": dollars(value / years),
         "value_share": f"{100 * abs(value) / hours['usual_revenue'].sum():.1f}%",

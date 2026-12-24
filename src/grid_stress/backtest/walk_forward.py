@@ -8,14 +8,13 @@ case: only six weeks of data exist before it, so its forecast is shown but not s
 from concurrent.futures import ProcessPoolExecutor
 from itertools import repeat
 
-import lightgbm as lgb
 import numpy as np
 import pandas as pd
 
 from grid_stress.config import Event, ModelConfig, WalkForward
 from grid_stress.models.baselines import ercot_forecast
 from grid_stress.models.cv import expanding_window_folds
-from grid_stress.models.regression import fit_quantile_models, predict_quantiles
+from grid_stress.models.regression import QuantileModels, fit_quantile_models, predict_quantiles
 from grid_stress.models.train import run_fold
 
 
@@ -33,8 +32,8 @@ def drop_load_shed(data: pd.DataFrame, events: list[Event], timezone: str) -> pd
 
 def walk_forward(
     data: pd.DataFrame, features: pd.DataFrame, config: ModelConfig, settings: WalkForward
-) -> tuple[pd.DataFrame, dict[int, lgb.LGBMRegressor]]:
-    """Out-of-sample forecasts for the whole backtest, and each fold's P50 model."""
+) -> tuple[pd.DataFrame, dict[int, QuantileModels]]:
+    """Out-of-sample forecasts for the whole backtest, and each fold's models."""
     cv = config.cv.model_copy(update={"n_folds": settings.n_folds})
     lightgbm = {**config.lightgbm, "n_jobs": settings.threads_per_worker}
     config = config.model_copy(update={"lightgbm": lightgbm})
@@ -55,8 +54,8 @@ def forecast_early_event(
     train = data["issue_time"] < first_issue - pd.Timedelta(hours=config.cv.gap_h)
     target = data.loc[train, "net_load_mw"]
     quantiles = config.target.quantiles
-    models = fit_quantile_models(features[train], target, quantiles, config.lightgbm)
-    forecast = predict_quantiles(models, features[test], dict.fromkeys(quantiles, 0.0))
+    models = fit_quantile_models(features[train], target, config)
+    forecast = predict_quantiles(models, features[test], dict.fromkeys(quantiles, 0.0), config)
     rows = data.loc[test, ["issue_time", "valid_time", "horizon_h", "net_load_mw"]].assign(
         ercot=ercot_forecast(data[test]),
         stress_threshold_mw=np.percentile(target, config.stress.percentile),

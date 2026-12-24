@@ -16,7 +16,6 @@ Usage:
 import tempfile
 from pathlib import Path
 
-import lightgbm as lgb
 import mlflow
 import numpy as np
 import pandas as pd
@@ -28,6 +27,7 @@ from grid_stress.models.cv import Fold, expanding_window_folds
 from grid_stress.models.diagnostics import explain, mean_abs_shap, save_shap_plot
 from grid_stress.models.evaluate import coverage, mae, pinball_loss, rmse, warning_scores
 from grid_stress.models.regression import (
+    QuantileModels,
     calibration_shifts,
     fit_quantile_models,
     predict_quantiles,
@@ -39,13 +39,11 @@ FORECASTS = ["p50", "ercot", "blend", "persistence"]
 
 def run_fold(
     fold: Fold, data: pd.DataFrame, features: pd.DataFrame, config: ModelConfig
-) -> tuple[pd.DataFrame, lgb.LGBMRegressor]:
-    """Train on one fold's past, predict its test block. Also returns the P50 model."""
+) -> tuple[pd.DataFrame, QuantileModels]:
+    """Train on one fold's past, predict its test block. Also returns the models."""
     train, train_features = data.iloc[fold.train_rows], features.iloc[fold.train_rows]
     train_target = train["net_load_mw"]
-    models = fit_quantile_models(
-        train_features, train_target, config.target.quantiles, config.lightgbm
-    )
+    models = fit_quantile_models(train_features, train_target, config)
     shifts = calibration_shifts(train_features, train_target, train["issue_time"], config)
     test, test_features = data.iloc[fold.test_rows], features.iloc[fold.test_rows]
     rows = test[["issue_time", "valid_time", "horizon_h", "net_load_mw"]].assign(
@@ -55,16 +53,16 @@ def run_fold(
         # "Stressed" is defined by the training rows only.
         stress_threshold_mw=np.percentile(train_target, config.stress.percentile),
     )
-    rows = rows.join(predict_quantiles(models, test_features, shifts))
+    rows = rows.join(predict_quantiles(models, test_features, shifts, config))
     moved = ", ".join(f"{quantile_column(q)} {shift:+,.0f}" for q, shift in shifts.items())
     print(f"fold {fold.number}: {len(train):,} hours, shifts in MW: {moved}", flush=True)
-    return rows.assign(blend=blend(rows["p50"], rows["ercot"])), models[0.5]
+    return rows.assign(blend=blend(rows["p50"], rows["ercot"])), models
 
 
 def cross_validate(
     data: pd.DataFrame, features: pd.DataFrame, config: ModelConfig
-) -> tuple[pd.DataFrame, lgb.LGBMRegressor]:
-    """Out-of-sample predictions for every test row, and the newest fold's P50 model."""
+) -> tuple[pd.DataFrame, QuantileModels]:
+    """Out-of-sample predictions for every test row, and the newest fold's models."""
     folds = expanding_window_folds(data["issue_time"], config.cv)
     results = [run_fold(fold, data, features, config) for fold in folds]
     return pd.concat([rows for rows, _ in results]), results[-1][1]
@@ -142,10 +140,10 @@ def main() -> None:
     config, data_config = load_model_config(), load_data_config()
     data, features, _ = load_inputs(data_config, config)
 
-    predictions, median_model = cross_validate(data, features, config)
+    predictions, newest_models = cross_validate(data, features, config)
     scores, warnings = score(predictions, config.target.quantiles), score_warnings(predictions)
     newest_fold = predictions.index[predictions["fold"] == config.cv.n_folds]
-    explanation = explain(median_model, features.loc[newest_fold])
+    explanation = explain(newest_models, features.loc[newest_fold], config)
     importance = mean_abs_shap(explanation)
 
     with tempfile.TemporaryDirectory() as folder:

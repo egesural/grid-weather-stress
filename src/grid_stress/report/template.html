@@ -45,8 +45,8 @@ electricity demand minus wind and solar: what other power plants must supply. Ea
 
 <h2>The forecast during each extreme event</h2>
 <p>Our model gave a stress warning for the peak hour in $named_warned named events below.
-But the peak itself was higher than our P90 in $named_above_band: the model sees stress coming and
-underestimates how high it goes. ERCOT's own forecast was closer at most peaks.</p>
+The peak was inside our P10–P90 band in
+$named_in_band. Our P50 was closer to the peak than ERCOT's forecast in $named_closer.</p>
 <label>Event: <select id="pick"></select></label>
 $events
 
@@ -64,12 +64,14 @@ perfect knowledge of the stressed hours.</p>
 <h3>A second rule: act only when we disagree with ERCOT</h3>
 <p>Prices already include ERCOT's forecast, so we tried acting only when ours differed from it by more than
 $rule_gap: sell $rule_share less day-ahead when ours was higher, $rule_share more when it was lower. We chose this
-version on the days before $rule_start ($rule_early) and tested it once on the days after: <b>$rule_late</b>.</p>
+version on the days before $rule_start ($rule_early) and tested it on the days after: <b>$rule_late</b>.</p>
 <p>That is not proof of value. The 90% range runs from $rule_low to $rule_high, and the two best days alone
 brought $rule_two_days. Selling less lost money ($rule_less); only selling more gained ($rule_more). A farm that
 sold $rule_share more in every hour, with no forecast at all, would have earned $always_more, because day-ahead
 prices were usually above real-time prices. Selling power that may not be produced also risks large losses in a
 price spike.</p>
+<p>We first tested both this rule and the battery below with an older model, then repeated the tests after improving
+the model. The days since $rule_start are therefore no longer a fresh test for trading rules.</p>
 
 <h2>Would a battery do better?</h2>
 <p>A battery charges in cheap hours and discharges in expensive ones, so knowing the tight hours could help. We

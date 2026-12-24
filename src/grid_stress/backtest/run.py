@@ -101,7 +101,9 @@ def main() -> None:
         peak = during["net_load_mw"].idxmax()
         # The average hour before the event, like the training data SHAP compares with.
         typical = features[data["valid_time"] < during["issue_time"].min()].mean()
-        table = drivers(models[during.loc[peak, "fold"]], features.loc[[peak]], typical)
+        table = drivers(
+            models[during.loc[peak, "fold"]], features.loc[[peak]], typical, model_config
+        )
         reasons.append(table.assign(event=event.name))
 
     folder = data_config.paths.reports / "backtest"

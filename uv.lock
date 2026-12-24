@@ -623,6 +623,7 @@ dependencies = [
     { name = "pyproj" },
     { name = "python-dotenv" },
     { name = "pyyaml" },
+    { name = "scikit-learn" },
     { name = "shap" },
     { name = "xarray" },
 ]
@@ -649,6 +650,7 @@ requires-dist = [
     { name = "pyproj", specifier = ">=3.8.0" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "pyyaml", specifier = ">=6.0.5" },
+    { name = "scikit-learn", specifier = ">=1.10.0" },
     { name = "shap", specifier = ">=0.54.1" },
     { name = "xarray", specifier = ">=2026.12.0" },
 ]

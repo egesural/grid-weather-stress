@@ -42,6 +42,17 @@ lightgbm:
   random_state: 42
   verbose: -1                        # silence LightGBM's training log
 
+# Straight-line model that one half of the forecast starts from (see models/regression.py).
+linear:
+  features: [cooling_degrees, heating_degrees, temp_cities_day_max, temp_cities_day_min,
+             temp_cities_vs_recent, wind80_plants_vs_recent, sun_plants_vs_recent,
+             net_load_recent, load_recent, wind_recent, solar_recent, load_last_week,
+             net_load_last_day, net_load_lag_48h, net_load_lag_72h, net_load_lag_168h,
+             expected_wind, expected_solar, is_weekend, is_holiday]
+  hour_waves: 3                      # waves per day that shape the daily curve
+  degree_waves: 2                    # how heating and cooling change over the day
+  ridge_alpha: 10                    # keeps the weights of very alike inputs small
+
 calibration:
   # The raw P10-P90 band is too narrow on new data. Hold out the newest days of the training
   # data, measure how far each quantile misses there, and shift it by that much.

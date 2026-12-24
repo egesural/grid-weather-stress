@@ -5,10 +5,11 @@ of the training data. We add up the inputs that tell the same story and write on
 sentence for each of the largest groups.
 """
 
-import lightgbm as lgb
 import pandas as pd
 
+from grid_stress.config import ModelConfig
 from grid_stress.models.diagnostics import explain
+from grid_stress.models.regression import QuantileModels
 
 # Every feature belongs to the first group with a matching start of its name.
 GROUPS = {
@@ -44,9 +45,11 @@ def describe(group: str, row: pd.Series, typical: pd.Series) -> str:
     return f"Time of day ({row['hour']:.0f}:00), season and weekday"
 
 
-def drivers(model: lgb.LGBMRegressor, row: pd.DataFrame, typical: pd.Series) -> pd.DataFrame:
+def drivers(
+    models: QuantileModels, row: pd.DataFrame, typical: pd.Series, config: ModelConfig
+) -> pd.DataFrame:
     """Groups of one forecast hour (a one-row table) with their MW, largest first."""
-    values = pd.Series(explain(model, row).values[0], index=row.columns)
+    values = pd.Series(explain(models, row, config).values[0], index=row.columns)
     table = pd.DataFrame({"mw": values.groupby(group_of).sum()})
     table["reason"] = [describe(group, row.iloc[0], typical) for group in table.index]
     return table.sort_values("mw", key=abs, ascending=False)

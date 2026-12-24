@@ -141,6 +141,13 @@ class CV(Section):
     gap_h: int
 
 
+class Linear(Section):
+    features: list[str]
+    hour_waves: int
+    degree_waves: int
+    ridge_alpha: float
+
+
 class Calibration(Section):
     days: int
 
@@ -162,6 +169,7 @@ class ModelConfig(Section):
     stress: Stress
     cv: CV
     lightgbm: dict  # passed straight to LightGBM, so we don't re-declare every parameter
+    linear: Linear
     calibration: Calibration
     mlflow: Mlflow
 
