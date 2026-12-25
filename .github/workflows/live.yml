@@ -48,5 +48,5 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Forecast made on $(TZ=US/Central date +%F)"
+          git commit -m "Forecast made on $(TZ=America/Chicago date +%F)"
           git push
