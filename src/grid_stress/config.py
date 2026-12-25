@@ -269,6 +269,7 @@ class LiveFiles(Section):
     forecasts: Path
     renewable_peaks: Path
     raw_ercot: Path
+    scores: Path
 
     @field_validator("*", mode="after")
     @classmethod
@@ -281,9 +282,21 @@ class LiveInputs(Section):
     publication_window_h: int
 
 
+class LiveScoring(Section):
+    branch: str
+    first_day: date
+    disagreement_mw: float
+    battery_hours_from: Literal["p50", "blend"]
+    battery_days: Literal["every day", "stress warning", "our peak above ERCOT"]
+    enough_days: int
+    chart_days: int
+    log_url: str
+
+
 class LiveConfig(Section):
     files: LiveFiles
     inputs: LiveInputs
+    scoring: LiveScoring
     replay_days: int
 
 

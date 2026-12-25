@@ -122,6 +122,23 @@ def fetch_price_year(market: str, year: int, config: DataConfig) -> None:
     clean_prices(raw, config.ercot.price_hub).to_parquet(out_path, index=False)
 
 
+def fetch_price_day(market: str, day: date, config: DataConfig) -> None:
+    """The same prices for one operating day (needs the key). The live score uses this,
+    because the yearly files are only downloaded once."""
+    from gridstatus.ercot_api.ercot_api import ErcotAPI  # slow import, only when needed
+
+    out_path = config.paths.raw_ercot / "prices" / f"{market}_{day:%Y-%m-%d}.parquet"
+    if out_path.exists():
+        return
+
+    api = ErcotAPI()
+    fetch = api.get_spp_day_ahead_hourly if market == "dam" else api.get_spp_real_time_15_min
+    start = pd.Timestamp(day, tz=config.ercot.timezone)
+    raw = fetch(date=start, end=start + pd.DateOffset(days=1))
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    clean_prices(raw, config.ercot.price_hub).to_parquet(out_path, index=False)
+
+
 def with_retries(fetch: Callable[[], None], label: str, config: DataConfig) -> None:
     """ERCOT's API sometimes rejects requests for a while (rate limiting). Wait and retry;
     if it keeps failing, skip. Re-running the script later fills the gap."""

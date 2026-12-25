@@ -70,6 +70,20 @@ def actual_net_load(load: pd.DataFrame, wind: pd.DataFrame, solar: pd.DataFrame)
     return actuals.astype("float32")
 
 
+def read_ercot(config: DataConfig) -> tuple[pd.DataFrame, dict[str, pd.DataFrame]]:
+    """Measured values per hour, and the cleaned reports, from the raw ERCOT folder."""
+    reports = {
+        name: to_hour_end(read_folder(config.paths.raw_ercot / name))
+        for name in ("load", "wind", "solar", "load_forecast")
+    }
+    for name in ("wind", "solar"):
+        reports[name] = drop_corrupt_values(reports[name], config.ercot.max_plausible_mw)
+    actuals = actual_net_load(reports["load"], reports["wind"], reports["solar"])
+    bad_hours = actuals.index.isin(pd.to_datetime(config.ercot.bad_hours, utc=True))
+    actuals.loc[bad_hours, ["wind_mw", "solar_mw", "net_load_mw"]] = np.nan
+    return actuals, reports
+
+
 def forecast_rows(days: list, config: DataConfig, target: Target) -> pd.DataFrame:
     """One row per (issue_time, horizon), with the target hour and the HRRR run allowed."""
     hrrr = config.hrrr
@@ -111,6 +125,14 @@ def newest_forecast(report: pd.DataFrame, rows: pd.DataFrame) -> pd.Series:
     return picked["forecast_mw"]
 
 
+def ercot_net_load(reports: dict[str, pd.DataFrame], rows: pd.DataFrame) -> np.ndarray:
+    """ERCOT's own net load forecast for each row, as published at issue time."""
+    load, wind, solar = (
+        newest_forecast(reports[name], rows) for name in ("load_forecast", "wind", "solar")
+    )
+    return (load - wind - solar).values
+
+
 def weather_wide(hrrr: pd.DataFrame) -> pd.DataFrame:
     """One row per (cycle_time, valid_time); columns like t2m_houston, dswrf_far_west."""
     variables = [
@@ -127,11 +149,7 @@ def build_dataset(
     """Join target, ERCOT benchmark and weather onto the forecast rows."""
     data = rows.copy()
     data["net_load_mw"] = data["valid_time"].map(actuals["net_load_mw"])
-    data["ercot_net_load_mw"] = (
-        newest_forecast(reports["load_forecast"], rows)
-        - newest_forecast(reports["wind"], rows)
-        - newest_forecast(reports["solar"], rows)
-    ).values
+    data["ercot_net_load_mw"] = ercot_net_load(reports, rows)
     # What a wind farm would sell day-ahead (backtest only, never a model input).
     data["ercot_wind_mw"] = newest_forecast(reports["wind"], rows).values
     # Only the run allowed at issue time (cycle_time) can match: later runs never join.
@@ -140,15 +158,7 @@ def build_dataset(
 
 def main() -> None:
     config = load_data_config()
-    reports = {
-        name: to_hour_end(read_folder(config.paths.raw_ercot / name))
-        for name in ("load", "wind", "solar", "load_forecast")
-    }
-    for name in ("wind", "solar"):
-        reports[name] = drop_corrupt_values(reports[name], config.ercot.max_plausible_mw)
-    actuals = actual_net_load(reports["load"], reports["wind"], reports["solar"])
-    bad_hours = actuals.index.isin(pd.to_datetime(config.ercot.bad_hours, utc=True))
-    actuals.loc[bad_hours, ["wind_mw", "solar_mw", "net_load_mw"]] = np.nan
+    actuals, reports = read_ercot(config)
     hrrr = read_folder(config.paths.raw_hrrr / "bundles")
 
     days = pd.date_range(config.dates.start, config.dates.end, freq="D").date

@@ -90,10 +90,15 @@ uv run python -m grid_stress.live.model            # train on all data and save 
 uv run python -m grid_stress.live.seed_peaks       # once: recent wind and solar peaks
 uv run python -m grid_stress.live.replay           # check: past days must match the backtest
 uv run python -m grid_stress.live.forecast         # daily after 10:00 Central: forecast tomorrow
+uv run python -m grid_stress.live.score            # any time: score the saved forecasts
 ```
 
 The daily job needs no ERCOT key. It uses only data published by 10:00, saves each forecast once
 before the forecast day begins, and never fills in a missed day.
+
+Scoring runs on your own machine and needs the key. A day can be scored two days later, after 06:00
+Central, when ERCOT has published all of its numbers. It counts only forecasts that were saved once and in
+time, and lists the others. Run `build_report` afterwards to update the report's live section.
 
 ## Checks
 
@@ -113,7 +118,7 @@ src/grid_stress/
   models/     expanding-window CV, LightGBM quantile regression, baselines, metrics, SHAP
   backtest/   extreme events, walk-forward replay, wind farm and battery value,
               plain-English drivers
-  live/       the daily live forecast and its check against the backtest
+  live/       the daily live forecast, its check against the backtest, and its score
   report/     the one-page HTML report
 tests/        pytest on small synthetic data
 ```

@@ -4,7 +4,8 @@ files:
   model: "data/live/model.joblib"
   forecasts: "data/live/forecasts"            # one CSV per forecast day
   renewable_peaks: "data/live/renewable_peaks.csv"
-  raw_ercot: "data/live/raw_ercot"            # only used to fill renewable_peaks at the start
+  raw_ercot: "data/live/raw_ercot"            # laptop only: for renewable_peaks and for scoring
+  scores: "data/live/scores"
 
 inputs:
   # The features look back 7 full days. ERCOT's public site keeps wind and solar reports for
@@ -13,3 +14,14 @@ inputs:
   publication_window_h: 2                     # reports from the 2 hours before issue time
 
 replay_days: 90                               # days checked against the backtest
+
+# Scoring, on the laptop. These follow the rules on the branch `live`: do not change them.
+scoring:
+  branch: "live"
+  first_day: "2026-12-26"                     # the first forecast day that counts
+  disagreement_mw: 5000                       # farm rule: act when P50 and ERCOT differ by more
+  battery_hours_from: "blend"
+  battery_days: "our peak above ERCOT"
+  enough_days: 90                             # with fewer days the report says it is too early
+  chart_days: 14                              # newest days drawn in the report
+  log_url: "https://github.com/egesural/grid-weather-stress/tree/live"
