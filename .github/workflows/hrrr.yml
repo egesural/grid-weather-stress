@@ -45,7 +45,7 @@ jobs:
               day = next_month
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
               f.write(f"ranges={json.dumps(ranges)}\n")
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Make sure the data release exists
         env:
           GH_TOKEN: ${{ github.token }}
@@ -64,8 +64,8 @@ jobs:
       matrix:
         range: ${{ fromJson(needs.plan.outputs.ranges) }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
       - name: Install dependencies

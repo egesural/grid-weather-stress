@@ -1,37 +1,52 @@
-# Make tomorrow's forecast on GitHub's free runners. No ERCOT key is needed.
-# For now this is started by hand, as a test: the result is kept with the run and does not
-# count as a live forecast. Start it after 10:00 Central from the Actions tab or with
-#   gh workflow run live.yml
-# The trained model and the daily wind and solar peaks come from the GitHub Release "live-model".
+# Every day after 10:00 Central: forecast tomorrow on GitHub's free runners and save the result
+# on the branch "live". No ERCOT key is needed. The trained model comes from the GitHub Release
+# "live-model". To start it by hand:  gh workflow run live.yml
 name: Live forecast
 
 on:
+  schedule:
+    # UTC. 16:17 is 10:17 Central in winter and 11:17 in summer. GitHub sometimes starts late or
+    # skips a run, so there are two more tries; they stop at once if the day is already saved.
+    - cron: "17 16 * * *"
+    - cron: "17 18 * * *"
+    - cron: "17 21 * * *"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # needed to save the forecast on the branch "live"
+
+concurrency: live-forecast # never two at the same time
 
 jobs:
   forecast:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: live
+          path: data/live # the job reads and writes its files here
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
       - name: Install dependencies
         run: uv sync --frozen --no-dev
-      - name: Get the model and the daily peaks
+      - name: Get the trained model
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download live-model -D data/live
+        run: gh release download live-model -p model.joblib -D data/live
       - name: Forecast tomorrow
         run: uv run --no-dev python -m grid_stress.live.forecast
-      - name: Keep the result with this run
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-forecast
-          path: |
-            data/live/forecasts/*.csv
-            data/live/renewable_peaks.csv
+      - name: Save it on the branch "live"
+        working-directory: data/live
+        run: |
+          git add forecasts renewable_peaks.csv
+          if git diff --cached --quiet; then
+            echo "Nothing new to save"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Forecast made on $(TZ=US/Central date +%F)"
+          git push

@@ -79,7 +79,11 @@ uv run python -m grid_stress.backtest.battery      # the battery plans
 uv run python -m grid_stress.report.build_report   # writes data/reports/backtest_report.html
 ```
 
-### Live forecast (being set up)
+### Live forecast
+
+Every day after 10:00 Central, GitHub Actions forecasts the next day and saves it on the
+[`live` branch](https://github.com/egesural/grid-weather-stress/tree/live), before that day begins.
+The rules for judging it were written there before the first forecast counted (26 December 2026).
 
 ```bash
 uv run python -m grid_stress.live.model            # train on all data and save the model
@@ -101,7 +105,7 @@ uv run ruff check . && uv run ruff format --check . && uv run pytest
 
 ```
 configs/      data.yaml (dates, weather points, HRRR variables), model.yaml, events.yaml,
-              backtest.yaml (replay, wind farm and battery settings)
+              backtest.yaml (replay, wind farm and battery settings), live.yaml
 src/grid_stress/
   config.py   typed settings loaded from configs/
   data/       ERCOT and HRRR download, cleaning, alignment
@@ -109,6 +113,7 @@ src/grid_stress/
   models/     expanding-window CV, LightGBM quantile regression, baselines, metrics, SHAP
   backtest/   extreme events, walk-forward replay, wind farm and battery value,
               plain-English drivers
+  live/       the daily live forecast and its check against the backtest
   report/     the one-page HTML report
 tests/        pytest on small synthetic data
 ```
