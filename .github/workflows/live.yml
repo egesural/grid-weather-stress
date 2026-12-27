@@ -35,13 +35,14 @@ jobs:
       - name: Get the trained model
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download live-model -p model.joblib -D data/live
+        run: gh release download live-model -p model.joblib -p typical.csv -D data/live
       - name: Forecast tomorrow
         run: uv run --no-dev python -m grid_stress.live.forecast
       - name: Save it on the branch "live"
         working-directory: data/live
         run: |
           git add forecasts renewable_peaks.csv
+          if [ -d reasons ]; then git add reasons; fi
           if git diff --cached --quiet; then
             echo "Nothing new to save"
             exit 0

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Texas grid stress forecast</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@4.4.0/plotly-basic.min.js"
+  integrity="sha384-NsjWoGUjeD8u7vUi64XRbTEcZOsKkhPVZaveQXAejKz6/ZdTWSq982f+A0icC3kr" crossorigin="anonymous"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <h1>Texas grid stress forecast</h1>
+  <nav role="tablist">
+    <button role="tab" data-page="forecast" aria-selected="true">Forecast</button>
+    <button role="tab" data-page="events" aria-selected="false">Past events</button>
+    <button role="tab" data-page="results" aria-selected="false">Results</button>
+  </nav>
+</header>
+
+<main id="forecast">
+  <label>Day <select id="day" disabled><option>Loading…</option></select></label>
+  <h2 id="verdict">Loading the newest forecast…</h2>
+  <p id="meaning"></p>
+  <p id="note" class="muted"></p>
+  <div id="tiles" class="tiles"></div>
+  <div id="forecast-chart" class="chart"></div>
+  <div id="why"></div>
+  <p class="muted">Net load is electricity demand minus wind and solar: what other power plants must supply.
+  Eight times out of ten it should fall inside the shaded range. Times are Central (Texas).</p>
+  <details><summary>Every hour as a table</summary>
+    <div class="scroll"><table id="hours"></table></div></details>
+</main>
+
+<main id="events" hidden>
+  <label>Event <select id="event"></select></label>
+  <p id="event-text"></p>
+  <div id="event-chart" class="chart"></div>
+  <div id="reasons"></div>
+  <p class="muted">These forecasts were made afterwards, but only with data that was available at 10:00 the day
+  before, by a model trained only on earlier days.</p>
+</main>
+
+<main id="results" hidden></main>
+
+<footer class="muted">Built with public ERCOT and NOAA data. An experiment, not financial or safety advice, and not
+connected to ERCOT. <a href="https://github.com/egesural/grid-weather-stress">Code</a> ·
+<a href="https://github.com/egesural/grid-weather-stress/tree/live">Forecast log and rules</a></footer>
+</body>
+</html>

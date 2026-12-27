@@ -266,7 +266,9 @@ class BacktestConfig(Section):
 
 class LiveFiles(Section):
     model: Path
+    typical: Path
     forecasts: Path
+    reasons: Path
     renewable_peaks: Path
     raw_ercot: Path
     scores: Path

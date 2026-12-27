@@ -94,11 +94,25 @@ uv run python -m grid_stress.live.score            # any time: score the saved f
 ```
 
 The daily job needs no ERCOT key. It uses only data published by 10:00, saves each forecast once
-before the forecast day begins, and never fills in a missed day.
+before the forecast day begins, and never fills in a missed day. Next to each forecast it saves the main
+reasons for the day's highest hour (`reasons/`), for the app.
+
+After retraining, upload `data/live/model.joblib` and `data/live/typical.csv` together to the release
+`live-model`.
 
 Scoring runs on your own machine and needs the key. A day can be scored two days later, after 06:00
 Central, when ERCOT has published all of its numbers. It counts only forecasts that were saved once and in
 time, and lists the others. Run `build_report` afterwards to update the report's live section.
+
+### App
+
+A small web page with the daily forecast, the past events and the results. It needs no server of its own:
+it reads the newest forecasts straight from the `live` branch.
+
+```bash
+uv run python -m grid_stress.report.build_app      # past events and results, after a new backtest or score
+python3 -m http.server 8898 --directory app        # then open http://localhost:8898
+```
 
 ## Checks
 
@@ -119,6 +133,7 @@ src/grid_stress/
   backtest/   extreme events, walk-forward replay, wind farm and battery value,
               plain-English drivers
   live/       the daily live forecast, its check against the backtest, and its score
-  report/     the one-page HTML report
+  report/     the one-page HTML report, and the data for the app
+app/          the web app: one page, one style file, one script
 tests/        pytest on small synthetic data
 ```

@@ -32,6 +32,7 @@ from grid_stress.live.inputs import (
     weather_rows,
 )
 from grid_stress.live.model import LiveModel, read_model
+from grid_stress.live.reasons import peak_reasons, save_reasons
 from grid_stress.models.regression import predict_quantiles
 
 
@@ -115,6 +116,15 @@ def main() -> None:
     peaks.to_csv(live.files.renewable_peaks)
     print(f"saved {out_path.name}: peak P50 {forecast['p50'].max():,.0f} MW, ", end="")
     print(f"{forecast['stress_warning'].sum()} hours with a stress warning")
+
+    # The forecast is already saved, and a missing explanation must not stop the job from
+    # sending it to GitHub.
+    try:
+        typical = pd.read_csv(live.files.typical, index_col="feature")["average"]
+        reasons = peak_reasons(forecast, weather, actuals, model, typical, data_config, config)
+        save_reasons(reasons, live.files.reasons / f"{out_path.stem}.json")
+    except Exception as error:
+        print(f"no reasons saved: {error!r}")
 
 
 if __name__ == "__main__":

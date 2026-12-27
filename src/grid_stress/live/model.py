@@ -63,14 +63,21 @@ def read_model(path: Path) -> LiveModel:
     return LiveModel(**joblib.load(path))
 
 
+def save_typical(features: pd.DataFrame, path: Path) -> None:
+    """The average training hour: explanations say how tomorrow differs from it."""
+    features.mean().rename("average").rename_axis("feature").to_csv(path)
+
+
 def main() -> None:
     data_config, config = load_data_config(), load_model_config()
     data, features, _ = load_inputs(data_config, config)
     data = drop_load_shed(data, load_events_config().events, data_config.ercot.timezone)
     model = fit_live_model(data, features.loc[data.index], config)
 
-    path = load_live_config().files.model
+    files = load_live_config().files
+    path = files.model
     save_model(model, path)
+    save_typical(features.loc[data.index], files.typical)
     print(f"{path.name}: {len(data):,} hours, last issue day {model.trained_until}, ", end="")
     print(f"stress above {model.stress_threshold_mw:,.0f} MW")
 

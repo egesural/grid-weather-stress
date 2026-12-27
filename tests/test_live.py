@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 
 from grid_stress.config import load_data_config, load_live_config
+from grid_stress.live import reasons
 from grid_stress.live.forecast import check_complete, check_time, update_peaks
 from grid_stress.live.inputs import (
     add_older_peaks,
@@ -118,3 +119,20 @@ def test_saved_model_opens_without_the_script_that_made_it(tmp_path):
     save_model(model, tmp_path / "model.joblib")
     assert type(joblib.load(tmp_path / "model.joblib")) is dict
     assert read_model(tmp_path / "model.joblib") == model
+
+
+def test_reasons_add_up_to_the_highest_hour(monkeypatch):
+    rows = pd.DataFrame({"p50": [30_000.0, 40_000.0], "valid_time": [ISSUE_TIME, LAST_MIDNIGHT]})
+    table = pd.DataFrame({"mw": [6000.0, -1000.0], "reason": ["Cold", "Windy"]})
+    asked = []
+
+    def fake_drivers(models, row, typical, config):
+        asked.append(row.index.tolist())
+        return table
+
+    monkeypatch.setattr(reasons, "build_features", lambda *_: pd.DataFrame({"hour": [1, 2]}))
+    monkeypatch.setattr(reasons, "drivers", fake_drivers)
+    model = LiveModel(None, {}, 55_000.0, ["hour"], date(2026, 11, 30))
+    result = reasons.peak_reasons(rows, None, None, model, None, CONFIG, None)
+    assert asked == [[1]]  # only the highest hour is explained
+    assert result["average_mw"] + sum(r["mw"] for r in result["reasons"]) == 40_000

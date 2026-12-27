@@ -48,16 +48,21 @@ def event_section(name: str, note: str, chart: go.Figure, facts: str, reasons: l
     )
 
 
-def peak_facts(row: pd.Series, timezone: str) -> str:
-    """One or two sentences about the event's highest hour."""
+def peak_size(row: pd.Series, timezone: str) -> str:
+    """How high the event's highest hour was, compared with our band."""
     start = row["peak_time"].tz_convert(timezone) - pd.Timedelta(hours=1)
     inside = "above" if row["peak_net_load_mw"] > row["peak_p90"] else "within"
-    warned = "gave a stress warning" if row["peak_warned"] else "gave no stress warning"
     return (
         f"The peak hour ({start:%d %b, %H:%M}) reached {gw(row['peak_net_load_mw'])} GW, "
-        f"{inside} our band (P90 {gw(row['peak_p90'])} GW). "
-        f"The forecast {warned} for it {row['lead_h']:.0f} hours ahead."
+        f"{inside} our band (P90 {gw(row['peak_p90'])} GW)."
     )
+
+
+def peak_facts(row: pd.Series, timezone: str) -> str:
+    """The same, and whether we warned."""
+    warned = "gave a stress warning" if row["peak_warned"] else "gave no stress warning"
+    ahead = f"{row['lead_h']:.0f} hours ahead"
+    return f"{peak_size(row, timezone)} The forecast {warned} for it {ahead}."
 
 
 def driver_sentences(drivers: pd.DataFrame, count: int = 3) -> list[str]:

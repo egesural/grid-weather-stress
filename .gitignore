@@ -22,3 +22,6 @@ __pycache__/
 .DS_Store
 .vscode/
 .idea/
+
+# The app's results file: it holds hourly ERCOT data, so it is built locally, not published
+/app/data.json
