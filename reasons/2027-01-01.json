@@ -1,0 +1,26 @@
+{
+ "valid_time": "2027-01-02 00:00:00+00:00",
+ "average_mw": 34433,
+ "reasons": [
+  {
+   "text": "Cities at 20 °C (average 22 °C)",
+   "mw": -3840
+  },
+  {
+   "text": "Net load near 38 GW at this hour lately (average 35 GW)",
+   "mw": 3828
+  },
+  {
+   "text": "Wind of 8.2 m/s at the wind farms (average 7.3 m/s)",
+   "mw": -2689
+  },
+  {
+   "text": "Sunshine of 0 W/m² at the solar farms",
+   "mw": 1720
+  },
+  {
+   "text": "Time of day (17:00), season and weekday",
+   "mw": 590
+  }
+ ]
+}
